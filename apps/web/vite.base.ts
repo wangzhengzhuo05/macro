@@ -13,6 +13,9 @@ import tsconfigpaths from 'vite-tsconfig-paths';
 import { version } from './package.json';
 
 function readShortSha(): string {
+  const suppliedSha = process.env.MACRO_GIT_SHA?.trim();
+  if (suppliedSha) return suppliedSha.slice(0, 12);
+
   try {
     return execSync('git rev-parse --short HEAD').toString().trim();
   } catch {

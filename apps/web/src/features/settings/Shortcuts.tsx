@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { IS_MAC } from '@core/constant/isMac';
 import { cn, Hotkey, ToggleSwitch } from '@ui';
 import {
@@ -8,7 +9,7 @@ import { createMemo, createSignal, For, Index, type JSX } from 'solid-js';
 import { SettingsCard, SettingsPage } from './primitives';
 
 interface ShortcutItem {
-  description: JSX.Element;
+  description: string;
   codes: string[];
   keys: string[];
 }
@@ -721,7 +722,7 @@ const KEYS: KeyDef[] = [
   },
   {
     name: 'ControlLeft',
-    label: 'ctrl',
+    label: IS_MAC ? 'ctrl' : 'Ctrl',
     x: 2.0763,
     y: 10.0763,
     width: 1.8473,
@@ -731,7 +732,7 @@ const KEYS: KeyDef[] = [
   },
   {
     name: 'AltLeft',
-    label: 'opt',
+    label: IS_MAC ? 'opt' : 'Alt',
     x: 4.0763,
     y: 10.0763,
     width: 1.8473,
@@ -741,7 +742,7 @@ const KEYS: KeyDef[] = [
   },
   {
     name: 'MetaLeft',
-    label: 'cmd',
+    label: IS_MAC ? 'cmd' : 'Win',
     x: 6.0763,
     y: 10.0763,
     width: 2.3473,
@@ -761,7 +762,7 @@ const KEYS: KeyDef[] = [
   },
   {
     name: 'MetaRight',
-    label: 'cmd',
+    label: IS_MAC ? 'cmd' : 'Win',
     x: 18.5763,
     y: 10.0763,
     width: 2.3473,
@@ -771,7 +772,7 @@ const KEYS: KeyDef[] = [
   },
   {
     name: 'AltRight',
-    label: 'opt',
+    label: IS_MAC ? 'opt' : 'Alt',
     x: 21.0763,
     y: 10.0763,
     width: 1.8473,
@@ -933,8 +934,8 @@ const shortcutSections: ShortcutSection[] = [
         description: 'Focus split to the right',
       },
       {
-        keys: ['cmd+escape'],
-        codes: ['MetaLeft', 'Escape'],
+        keys: [`${cmdOrCtrl}+escape`],
+        codes: [CmdOrCtrl, 'Escape'],
         description: 'Go home / close split',
       },
       {
@@ -1030,7 +1031,7 @@ function ShortcutRow(props: { item: ShortcutItem; spacer?: string }) {
               <Kbd shortcut={key()} />
               {props.spacer && index < props.item.keys.length - 1 && (
                 <span class="text-ink-muted text-xs lowercase px-1">
-                  {props.spacer}
+                  {t(props.spacer)}
                 </span>
               )}
             </>
@@ -1038,7 +1039,7 @@ function ShortcutRow(props: { item: ShortcutItem; spacer?: string }) {
         </Index>
       </div>
       <span class="text-sm text-ink-muted group-hover:text-accent transition-colors">
-        {props.item.description}
+        {t(props.item.description)}
       </span>
     </div>
   );
@@ -1048,7 +1049,7 @@ function ShortcutSectionComponent(props: { section: ShortcutSection }) {
   return (
     <div class="mb-4">
       <h3 class="text-[15px] font-semibold text-ink mb-1.5 flex items-center gap-2">
-        {props.section.title}
+        {t(props.section.title)}
       </h3>
       <div class="flex flex-col">
         <For each={props.section.items}>
@@ -1062,10 +1063,10 @@ function ShortcutSectionComponent(props: { section: ShortcutSection }) {
 export function Shortcuts() {
   return (
     <SettingsPage
-      title="Keyboard shortcuts"
+      title={t('Keyboard shortcuts')}
       actions={
         <div class="flex items-center gap-2">
-          <span class="text-sm text-ink-muted">Screencast keys</span>
+          <span class="text-sm text-ink-muted">{t('Screencast keys')}</span>
           <ToggleSwitch
             size="md"
             onChange={setEnableScreencastHotkeys}
@@ -1089,7 +1090,7 @@ export function Shortcuts() {
           {/* Unified List - spans both columns with its own 2-column layout */}
           <div class="@[600px]:col-span-2">
             <h3 class="text-[15px] font-semibold text-ink mb-1.5 flex items-center gap-2">
-              {shortcutSections[2].title}
+              {t(shortcutSections[2].title)}
             </h3>
             <div class="grid grid-cols-1 @[600px]:grid-cols-2 gap-x-8">
               <For each={shortcutSections[2].items}>

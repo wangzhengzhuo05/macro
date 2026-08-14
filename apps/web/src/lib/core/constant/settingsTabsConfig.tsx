@@ -12,6 +12,7 @@ import TagIcon from '@phosphor/tag-simple.svg';
 import UserIconPhosphor from '@phosphor/user.svg';
 import UsersThreeIcon from '@phosphor/users-three.svg';
 import { type Component, createMemo } from 'solid-js';
+import { t } from '../../i18n';
 import { useHasPermission } from '../context/user';
 import { isNativeMobilePlatform } from '../mobile/isNativeMobilePlatform';
 import { isTouchDevice } from '../mobile/isTouchDevice';
@@ -131,8 +132,10 @@ export const settingsSlugToTab = (
  */
 export const getSettingsTabItem = (
   tab: SettingsTab
-): SettingsTabItem | undefined =>
-  SETTINGS_TAB_ITEMS.find((item) => item.tab === tab);
+): SettingsTabItem | undefined => {
+  const item = SETTINGS_TAB_ITEMS.find((candidate) => candidate.tab === tab);
+  return item ? { ...item, label: t(item.label) } : undefined;
+};
 
 /**
  * Returns a predicate gating which settings tabs are available given feature
@@ -193,8 +196,10 @@ export const useSettingsTabs = () => {
 
   const groups = createMemo<SettingsTabGroup[]>(() =>
     SETTINGS_TAB_GROUPS.map((group) => ({
-      label: group.label,
-      items: group.items.filter((item) => isAvailable(item.tab)),
+      label: t(group.label),
+      items: group.items
+        .filter((item) => isAvailable(item.tab))
+        .map((item) => ({ ...item, label: t(item.label) })),
     })).filter((group) => group.items.length > 0)
   );
 

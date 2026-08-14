@@ -16,6 +16,14 @@ function parseBuildNumber(name, fallback) {
 }
 
 function gitSha() {
+  const suppliedSha = process.env.MACRO_GIT_SHA?.trim();
+  if (suppliedSha) {
+    if (!/^[0-9a-f]{7,40}$/i.test(suppliedSha)) {
+      throw new Error('MACRO_GIT_SHA must be a 7-40 character hexadecimal Git SHA');
+    }
+    return suppliedSha;
+  }
+
   try {
     return execSync('git rev-parse --short HEAD', {
       cwd: packageDir,

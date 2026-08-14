@@ -1,0 +1,108 @@
+# syntax=docker/dockerfile:1.7
+
+ARG RUST_VERSION=1.94.0
+FROM --platform=linux/amd64 rust:${RUST_VERSION}-bookworm AS builder
+
+ARG BUN_VERSION=1.3.5
+ARG CARGO_TAURI_VERSION=2.11.4
+ARG CARGO_XWIN_VERSION=0.23.1
+ARG WASM_PACK_VERSION=0.15.0
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    CARGO_NET_GIT_FETCH_WITH_CLI=true \
+    XWIN_CACHE_DIR=/opt/xwin-cache
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+      ca-certificates \
+      clang \
+      cmake \
+      curl \
+      file \
+      git \
+      libssl-dev \
+      lld \
+      llvm \
+      nsis \
+      osslsigncode \
+      pkg-config \
+      unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl --fail --location --retry 5 \
+      "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip" \
+      --output /tmp/bun.zip \
+    && echo "7051d86a924aefea3e0b96213b5fd8f79c0793f9cae6534233e627e5c3db4669  /tmp/bun.zip" \
+      | sha256sum --check --strict \
+    && unzip -q /tmp/bun.zip -d /tmp/bun \
+    && install -m 0755 /tmp/bun/bun-linux-x64/bun /usr/local/bin/bun \
+    && rm -rf /tmp/bun /tmp/bun.zip
+
+RUN rustup target add wasm32-unknown-unknown x86_64-pc-windows-msvc \
+    && cargo install --locked --version "${CARGO_TAURI_VERSION}" tauri-cli \
+    && cargo install --locked --version "${CARGO_XWIN_VERSION}" cargo-xwin \
+    && cargo install --locked --version "${WASM_PACK_VERSION}" wasm-pack
+
+WORKDIR /workspace
+COPY . .
+
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
+
+RUN cd apps/web \
+    && bun run type-check \
+    && bunx vitest run --project i18n
+
+ARG GIT_REV=0000000
+ARG BUNDLE_BUILD_NUMBER=1
+ARG MIN_NATIVE_BUILD=0
+
+# Rust still emits optimized release WASM. Skipping wasm-opt here avoids an
+# unpinned Binaryen download during an otherwise hermetic release build.
+RUN --mount=type=cache,target=/workspace/target \
+    --mount=type=cache,target=/root/.cache/.wasm-pack \
+    wasm-pack build crates/client/cache-wasm \
+      --target web \
+      --release \
+      --no-opt \
+      --out-dir /workspace/apps/web/src/lib/graphql-cache/wasm \
+    && cd apps/web \
+    && MODE=production \
+      NODE_ENV=production \
+      NODE_OPTIONS=--max-old-space-size=6144 \
+      MACRO_GIT_SHA="${GIT_REV}" \
+      bun ../../node_modules/vite/bin/vite.js build -c vite.config.ts \
+    && printf '%s+%s\n' \
+      "$(bun -e 'console.log(require("./package.json").version)')" \
+      "$(printf '%s' "${GIT_REV}" | cut -c1-12)" \
+      > dist/semver.txt \
+    && BUNDLE_BUILD_NUMBER="${BUNDLE_BUILD_NUMBER}" \
+      MIN_NATIVE_BUILD="${MIN_NATIVE_BUILD}" \
+      MACRO_GIT_SHA="${GIT_REV}" \
+      bun scripts/write-bundle-manifest.mjs \
+    && printf production > tauri/src-tauri/.macro-tauri-env
+
+RUN --mount=type=cache,target=/workspace/apps/web/tauri/target \
+    --mount=type=cache,target=/opt/xwin-cache \
+    --mount=type=secret,id=windows_signing_certificate_base64,required=false \
+    --mount=type=secret,id=windows_signing_certificate_password,required=false \
+    cd apps/web/tauri \
+    && cargo tauri build \
+      --runner cargo-xwin \
+      --target x86_64-pc-windows-msvc \
+      --bundles nsis \
+      --config /workspace/docker/tauri.windows.docker.conf.json \
+    && app_binary=target/x86_64-pc-windows-msvc/release/app.exe \
+    && test -f "${app_binary}" \
+    && file "${app_binary}" | grep -q 'PE32+.*x86-64' \
+    && installer_dir=target/x86_64-pc-windows-msvc/release/bundle/nsis \
+    && installer="$(find "${installer_dir}" -maxdepth 1 -type f -name '*-setup.exe' -print -quit)" \
+    && test -n "${installer}" \
+    && file "${installer}" | grep -q 'PE32' \
+    && mkdir -p /out \
+    && cp "${installer}" /out/ \
+    && cd /out \
+    && sha256sum -- *-setup.exe > macro-windows-SHA256SUMS
+
+FROM scratch AS artifact
+COPY --from=builder /out/ /

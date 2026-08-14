@@ -14,6 +14,7 @@ mod assign_labels;
 mod build_appimage_on_tag;
 mod build_desktop_on_tag;
 mod build_dmg_on_tag;
+mod build_windows_on_tag;
 mod cancel_stuck_cloud_storage_deploys;
 mod cargo_deny;
 mod cargo_workspace_dependency_check;
@@ -115,6 +116,11 @@ const WORKFLOWS: &[WorkflowFile] = &[
         slug: "build_dmg_on_tag",
         file_name: "build_dmg_on_tag.yml",
         render_yaml: || render_gh_workflow(build_dmg_on_tag::build_dmg)(),
+    },
+    WorkflowFile {
+        slug: "build_windows_on_tag",
+        file_name: "build_windows_on_tag.yml",
+        render_yaml: || render_gh_workflow(build_windows_on_tag::build_windows)(),
     },
     WorkflowFile {
         slug: "build_desktop_on_tag",

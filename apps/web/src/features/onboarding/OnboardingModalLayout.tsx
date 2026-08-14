@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import MacroLogo from '@core/component/MacroLogo';
 import { Button, Hotkey } from '@ui';
 import { type Component, type JSX, Show } from 'solid-js';
@@ -63,7 +64,7 @@ function ModalFooter(props: { lesson: LessonState }) {
             onClick={onboarding.handleContinue}
             disabled={!onboarding.readyToContinue()}
           >
-            {onboarding.continueLabel() ?? 'Continue'}
+            {t(onboarding.continueLabel() ?? 'Continue')}
             <Hotkey shortcut="cmd+enter" theme="current" />
           </Button>
         </div>
@@ -90,11 +91,11 @@ export function OnboardingModalLayout(props: OnboardingModalLayoutProps) {
           <div class="flex-1 overflow-y-auto px-4 py-4">
             <div style={props.bodyStyle()}>
               <h3 class="text-3xl font-semibold text-ink">
-                {props.lesson.definition.title}
+                {t(props.lesson.definition.title)}
               </h3>
               <Show when={props.lesson.definition.subtitle}>
                 <p class="text-sm text-ink/60 mt-2 mb-4">
-                  {props.lesson.definition.subtitle}
+                  {t(props.lesson.definition.subtitle ?? '')}
                 </p>
               </Show>
 

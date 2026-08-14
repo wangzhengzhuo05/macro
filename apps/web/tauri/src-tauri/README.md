@@ -39,6 +39,40 @@ The `beforeBuildCommand` is `just build-tauri`, which runs `bun run build` and
 emits the frontend into `dist`. Tauri then packages that output
 according to `tauri.conf.json`.
 
+### Windows x64 (Docker)
+
+The supported Windows release build is cross-compiled in Docker, so Bun,
+LLVM, NSIS, the Windows SDK, and Rust build dependencies never need to be
+installed on the host:
+
+```sh
+tooling/scripts/build-windows-desktop.sh
+```
+
+The command writes a Windows 10/11 x64 NSIS installer and its SHA-256 checksum
+to `artifacts/windows/`. The installer is per-user (no administrator prompt),
+registers the `macro://` deep-link scheme, and carries the WebView2 bootstrapper
+for machines where the runtime is missing or too old.
+
+Release CI runs the same Docker build alongside AppImage and DMG builds. To
+code-sign the Windows executable and installer, configure both secrets before
+building:
+
+```sh
+export WINDOWS_CODE_SIGNING_CERTIFICATE_BASE64="$(base64 -w0 certificate.p12)"
+export WINDOWS_CODE_SIGNING_CERTIFICATE_PASSWORD='certificate password'
+tooling/scripts/build-windows-desktop.sh
+```
+
+On macOS, use `base64 < certificate.p12 | tr -d '\n'` because the system
+`base64` command does not support `-w`. If the signing variables are absent,
+the build remains usable but unsigned and Windows SmartScreen may warn users.
+
+The application code is shared with every other client. Windows uses the same
+Tauri HTTP and replay-capable WebSocket plugins, GraphQL cache, authentication,
+bundle updater, and collaboration protocol as Linux and macOS; only packaging
+and OS integration are platform-specific.
+
 ## Platform aware UI
 
 Use the helpers in `@core/util/platform` (`isTauri()`, `getPlatform()`,

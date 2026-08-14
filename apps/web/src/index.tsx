@@ -7,6 +7,7 @@ import '@fontsource-variable/playfair-display';
 // SolidDevtools retains disposed memos, causes memory leak
 // import 'solid-devtools';
 import { initializeLexical } from '@core/component/LexicalMarkdown/init';
+import { t } from '@app/lib/i18n';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { getPlatform, isTauri } from '@core/util/platform';
 import { platformFetch } from '@core/util/platformFetch';
@@ -97,7 +98,7 @@ async function main() {
     // this event is emitted when dynamically loading a module fails
     // for example when you're using the app and a new version is deployed
     window.addEventListener('vite:preloadError', () =>
-      window.alert('Please refresh page to update app to new version')
+      window.alert(t('Please refresh page to update app to new version'))
     );
   }
 

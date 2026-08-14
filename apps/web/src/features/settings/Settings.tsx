@@ -1,5 +1,6 @@
 import { Billing } from '@app/features/settings/Billing';
 import { Bots } from '@app/features/settings/Bots';
+import { t } from '@app/lib/i18n';
 import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { PillTabs } from '@components/app/mobile/PillTabs';
 import { HeaderIsland } from '@components/app/split-layout/components/HeaderIsland';
@@ -134,7 +135,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   // Register Escape key to close settings
   registerHotkey({
     keyDownHandler: handleEscapeKey,
-    description: 'Close settings',
+    description: t('Close settings'),
     scopeId: settingsHotkeyScope,
     hotkey: 'escape',
   });
@@ -176,14 +177,14 @@ export function SettingsPanel(props: SettingsPanelProps) {
   registerHotkey({
     hotkey: 'tab',
     scopeId: settingsHotkeyScope,
-    description: 'Next settings tab',
+    description: t('Next settings tab'),
     keyDownHandler: handleNextTab,
     hide: true,
   });
 
   // Register Shift+Tab for previous tab navigation
   registerHotkey({
-    description: 'Previous settings tab',
+    description: t('Previous settings tab'),
     keyDownHandler: handlePreviousTab,
     scopeId: settingsHotkeyScope,
     hotkey: 'shift+tab',
@@ -197,7 +198,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
       return navigateToTabIndex(keyNum - 1);
     }
     registerHotkey({
-      description: `Go to settings tab ${keyNum}`,
+      description: `${t('Go to settings tab')} ${keyNum}`,
       hotkey: `${keyNum}` as ValidHotkey,
       keyDownHandler: handleNumberKey,
       scopeId: settingsHotkeyScope,
@@ -240,14 +241,14 @@ export function SettingsPanel(props: SettingsPanelProps) {
       class="flex items-center gap-2 px-2 py-1.5 rounded-md text-xs text-ink-extra-muted cursor-default hover:bg-ink/4 hover:text-ink-muted"
     >
       <CaretLeftIcon class="size-4 shrink-0" />
-      <span class="whitespace-nowrap">Back to app</span>
+      <span class="whitespace-nowrap">{t('Back to app')}</span>
     </button>
   );
 
   const moveToSplitButton = () => (
     <Button
       class="p-1 rounded-md"
-      label="Move to split"
+      label={t('Move to split')}
       onClick={() => moveSettingsToSplit()}
     >
       <ArrowsIn class="size-4" />
@@ -267,7 +268,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
           <HeaderIsland>
             <div class="h-full flex gap-3 items-center">
               <h1 class="font-semibold text-ink select-none text-sm shrink-0">
-                Settings
+                {t('Settings')}
               </h1>
             </div>
           </HeaderIsland>
@@ -290,7 +291,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
           <SplitHeaderRight>
             <Button
               class="p-1 rounded-lg"
-              label="Open fullscreen"
+              label={t('Open fullscreen')}
               onClick={() => moveSettingsToSolo()}
             >
               <ArrowsOut class="size-4" />
@@ -341,7 +342,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                 class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-ink-extra-muted cursor-default hover:bg-ink/3 hover:text-ink"
               >
                 <SignOutIcon class="size-4 shrink-0" />
-                <span class="whitespace-nowrap">Log out</span>
+                <span class="whitespace-nowrap">{t('Log out')}</span>
               </button>
             </div>
           </SideNav>

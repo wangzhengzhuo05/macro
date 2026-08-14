@@ -1,9 +1,8 @@
-//! `Build Desktop on Tag` — orchestrator workflow that triggers AppImage and DMG
-//! builds in parallel when a release tag is pushed. Also supports manual
-//! dispatch. Generated into `build_desktop_on_tag.yml`.
+//! `Build Desktop on Tag` — orchestrator workflow that triggers AppImage, DMG,
+//! and Windows NSIS builds in parallel when a release tag is pushed. Also supports
+//! manual dispatch. Generated into `build_desktop_on_tag.yml`.
 //!
-//! The reusable job definitions live in [`super::build_appimage_on_tag`] and
-//! [`super::build_dmg_on_tag`].
+//! The reusable job definitions live in the platform-specific build modules.
 
 use std::collections::HashMap;
 
@@ -12,7 +11,7 @@ use gh_workflow::{
     WorkflowDispatchInput,
 };
 
-use crate::workflows::{build_appimage_on_tag, build_dmg_on_tag};
+use crate::workflows::{build_appimage_on_tag, build_dmg_on_tag, build_windows_on_tag};
 
 const RESOLVED_REF: &str = "${{ needs.resolve-ref.outputs.ref }}";
 
@@ -34,6 +33,10 @@ pub fn build_desktop_on_tag() -> Workflow {
             build_dmg_on_tag::build_dmg_job(RESOLVED_REF).add_needs("resolve-ref"),
         )
         .add_job(
+            "build-windows",
+            build_windows_on_tag::build_windows_job(RESOLVED_REF).add_needs("resolve-ref"),
+        )
+        .add_job(
             "publish-release",
             build_appimage_on_tag::publish_job(
                 RESOLVED_REF,
@@ -41,7 +44,8 @@ pub fn build_desktop_on_tag() -> Workflow {
             )
                 .add_needs("resolve-ref")
                 .add_needs("build-appimage")
-                .add_needs("build-dmg"),
+                .add_needs("build-dmg")
+                .add_needs("build-windows"),
         )
 }
 

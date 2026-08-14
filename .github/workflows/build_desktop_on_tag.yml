@@ -343,11 +343,63 @@ jobs:
         path: artifacts/*
         if-no-files-found: error
         retention-days: '30'
+  build-windows:
+    needs:
+    - resolve-ref
+    name: Build Windows NSIS
+    runs-on: namespace-profile-linux-rust-ci
+    steps:
+    - name: Checkout Repo
+      uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      with:
+        ref: ${{ needs.resolve-ref.outputs.ref }}
+        persist-credentials: 'false'
+    - name: Set up Namespace Docker builder
+      uses: namespacelabs/nscloud-setup-buildx-action@d059ed7184f0bc7c8b27e8810cea153d02bcc6dd
+    - id: metadata
+      name: Derive artifact metadata
+      run: |
+        set -euo pipefail
+        tag="${RAW_REF#refs/tags/}"
+        if [ -z "$tag" ]; then
+          tag="${GITHUB_REF_NAME:-untagged}"
+        fi
+        safe_tag=$(printf '%s' "$tag" | sed 's#[/\\:*?"<>|]#-#g' | tr -d '\r\n')
+        echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        echo "safe_tag=$safe_tag" >> "$GITHUB_OUTPUT"
+      shell: bash
+      env:
+        RAW_REF: ${{ needs.resolve-ref.outputs.ref }}
+    - name: Build and validate Windows installer in Docker
+      run: |
+        set -euo pipefail
+        tooling/scripts/build-windows-desktop.sh artifacts
+        (
+          cd artifacts
+          sha256sum --check macro-windows-SHA256SUMS
+          installers=(*-setup.exe)
+          if [ "${#installers[@]}" -ne 1 ]; then
+            echo "expected exactly one Windows NSIS installer" >&2
+            exit 1
+          fi
+        )
+      shell: bash
+      env:
+        WINDOWS_CODE_SIGNING_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CODE_SIGNING_CERTIFICATE_BASE64 }}
+        WINDOWS_CODE_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CODE_SIGNING_CERTIFICATE_PASSWORD }}
+    - name: Upload macro-windows-${{ steps.metadata.outputs.safe_tag }} artifact
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: macro-windows-${{ steps.metadata.outputs.safe_tag }}
+        path: artifacts/*
+        if-no-files-found: error
+        retention-days: '30'
   publish-release:
     needs:
     - resolve-ref
     - build-appimage
     - build-dmg
+    - build-windows
     name: Upload Release Artifacts
     runs-on: ubuntu-latest
     permissions:

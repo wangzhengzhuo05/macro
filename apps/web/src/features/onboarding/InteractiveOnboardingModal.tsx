@@ -1,4 +1,5 @@
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import MacroLogo from '@core/component/MacroLogo';
 import { isMobile } from '@core/mobile/isMobile';
@@ -95,7 +96,9 @@ function StartScreen(props: { onStart: () => void; onSkip: () => void }) {
           }
         >
           <div class="flex flex-col gap-2">
-            <h3 class="text-3xl font-semibold text-ink">Welcome to Macro</h3>
+            <h3 class="text-3xl font-semibold text-ink">
+              {t('Welcome to Macro')}
+            </h3>
             <p class="text-base text-ink/60 text-balance">
               Take a quick tour of Macro’s core features.
             </p>
@@ -121,7 +124,9 @@ function EndScreen(props: { onFinish: () => void; onReplay: () => void }) {
       <div class="max-w-xl flex flex-col items-center text-center gap-5 onboarding-stagger">
         <LogoIcon class="size-16 text-accent" />
         <div class="flex flex-col gap-2">
-          <h3 class="text-3xl font-semibold text-ink">You’re ready to go</h3>
+          <h3 class="text-3xl font-semibold text-ink">
+            {t('You’re ready to go')}
+          </h3>
           <p class="text-base text-ink/60 text-balance">
             You can revisit these lessons anytime if you want a refresher.
           </p>
@@ -172,7 +177,7 @@ function ModalFooter(props: { lesson: LessonState }) {
             onClick={onboarding.handleContinue}
             disabled={!onboarding.readyToContinue()}
           >
-            {onboarding.continueLabel() ?? 'Continue'}
+            {t(onboarding.continueLabel() ?? 'Continue')}
             <Hotkey shortcut="cmd+enter" />
           </Button>
         </div>
@@ -205,11 +210,11 @@ function LessonsScreen(props: { onFinish: () => void; onReplay: () => void }) {
                     {currentLesson().index + 1}
                   </div>
                   <h3 class="text-3xl font-semibold text-ink-muted">
-                    {currentLesson().definition.title}
+                    {t(currentLesson().definition.title)}
                   </h3>
                   <Show when={currentLesson().definition.subtitle}>
                     <p class="text-sm text-ink/60 mt-4">
-                      {currentLesson().definition.subtitle}
+                      {t(currentLesson().definition.subtitle ?? '')}
                     </p>
                   </Show>
                   <div class="mt-5">

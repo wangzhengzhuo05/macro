@@ -45,6 +45,13 @@ import {
 } from '@ui/signals/signals';
 import { createSignal, For, Show } from 'solid-js';
 import {
+  type AppLocale,
+  locale,
+  setLocale,
+  supportedLocales,
+  t,
+} from '@app/lib/i18n';
+import {
   SettingsCard,
   SettingsPage,
   SettingsRow,
@@ -54,10 +61,10 @@ import {
 /** Copies a theme's JSON to the clipboard (for sharing / importing elsewhere). */
 function CopyThemeButton(props: { themeId: string; name: string }) {
   return (
-    <Tooltip as="span" label="Copy theme">
+    <Tooltip as="span" label={t('Copy theme')}>
       <button
         type="button"
-        aria-label={`Copy ${props.name}`}
+        aria-label={`${t('Copy theme')}: ${props.name}`}
         class="rounded p-0.5 hover:text-ink touch:p-1.5"
         onPointerDown={(e) => e.stopPropagation()}
         onPointerUp={(e) => e.stopPropagation()}
@@ -65,7 +72,7 @@ function CopyThemeButton(props: { themeId: string; name: string }) {
           e.preventDefault();
           e.stopPropagation();
           exportTheme(props.themeId);
-          toast.success('Theme copied to clipboard');
+          toast.success(t('Theme copied to clipboard'));
         }}
       >
         <ClipboardIcon class="size-3.5 mobile:size-5" />
@@ -77,10 +84,10 @@ function CopyThemeButton(props: { themeId: string; name: string }) {
 /** Edits a theme in the inline editor (custom → in place, default → forked). */
 function EditThemeButton(props: { name: string; onEdit: () => void }) {
   return (
-    <Tooltip as="span" label="Edit theme">
+    <Tooltip as="span" label={t('Edit theme')}>
       <button
         type="button"
-        aria-label={`Edit ${props.name}`}
+        aria-label={`${t('Edit theme')}: ${props.name}`}
         class="rounded p-0.5 hover:text-ink touch:p-1.5"
         onClick={(e) => {
           e.preventDefault();
@@ -134,7 +141,7 @@ function createThemeEditorController(onSelect: (id: string) => void) {
     undefined
   );
   // The editable name of the theme being edited.
-  const [themeName, setThemeName] = createSignal('New Theme');
+  const [themeName, setThemeName] = createSignal(t('New Theme'));
 
   const closeEditor = () => {
     setEditorOpen(false);
@@ -164,7 +171,7 @@ function createThemeEditorController(onSelect: (id: string) => void) {
     clearThemePreview();
     setEditingThemeId(undefined);
     setIsThemeSaved(false);
-    setThemeName('New Theme');
+    setThemeName(t('New Theme'));
     setEditorOpen(true);
   };
 
@@ -178,11 +185,11 @@ function createThemeEditorController(onSelect: (id: string) => void) {
     const isCustom = userThemes().some((t) => t.id === id);
     if (isCustom) {
       setEditingThemeId(id);
-      setThemeName(source?.name ?? 'Theme');
+      setThemeName(source?.name ?? t('Theme'));
     } else {
       setEditingThemeId(undefined);
       setIsThemeSaved(false);
-      setThemeName(`${source?.name ?? 'Theme'} copy`);
+      setThemeName(`${source?.name ?? t('Theme')} ${t('copy')}`);
     }
     setEditorOpen(true);
   };
@@ -190,7 +197,7 @@ function createThemeEditorController(onSelect: (id: string) => void) {
   // Save the live theme: update the bound custom theme in place, or create a new
   // one, point the target at it, and keep editing it.
   const saveCurrentTheme = () => {
-    const name = themeName().trim() || 'New Theme';
+    const name = themeName().trim() || t('New Theme');
     const editing = editingThemeId();
     if (editing) {
       updateTheme(editing, name);
@@ -200,7 +207,7 @@ function createThemeEditorController(onSelect: (id: string) => void) {
       setEditingThemeId(newId);
       onSelect(newId);
     }
-    toast.success('Theme saved');
+    toast.success(t('Theme saved'));
   };
 
   const deleteThemeById = (theme: ThemeV2) => {
@@ -315,7 +322,7 @@ function InterfaceThemeSelect(props: {
         <Show when={editable}>
           <button
             type="button"
-            aria-label={`Edit ${theme.name}`}
+            aria-label={`${t('Edit theme')}: ${theme.name}`}
             class="rounded p-0.5 hover:text-ink"
             onPointerDown={(e) => e.stopPropagation()}
             onPointerUp={(e) => e.stopPropagation()}
@@ -330,7 +337,7 @@ function InterfaceThemeSelect(props: {
           </button>
           <button
             type="button"
-            aria-label={`Delete ${theme.name}`}
+            aria-label={`${t('Delete theme')}: ${theme.name}`}
             class="rounded p-0.5 hover:text-failure"
             onPointerDown={(e) => e.stopPropagation()}
             onPointerUp={(e) => e.stopPropagation()}
@@ -367,7 +374,7 @@ function InterfaceThemeSelect(props: {
           // deleted), fall back to the live tokens so the swatch still reflects
           // the current colors and the label reads "Unsaved Theme".
           theme={current() ?? getLiveTheme()}
-          name={current()?.name ?? 'Unsaved Theme'}
+          name={current()?.name ?? t('Unsaved Theme')}
         />
         <Dropdown.Content
           // Render as a plain div (not Surface) so the edge is a faint ink
@@ -408,7 +415,7 @@ function InterfaceThemeSelect(props: {
                   const item = e.key === 'ArrowDown' ? items[0] : items.at(-1);
                   item?.focus();
                 }}
-                placeholder="Filter themes…"
+                placeholder={t('Filter themes…')}
                 spellcheck={false}
                 class="h-8 w-full rounded-md border border-edge-muted bg-transparent px-2.5 text-sm text-ink outline-none placeholder:text-ink-placeholder focus:border-accent"
               />
@@ -417,13 +424,13 @@ function InterfaceThemeSelect(props: {
             <div class="max-h-64 overflow-y-auto bg-surface">
               <Show when={defaults().length > 0}>
                 <Dropdown.Group>
-                  <Dropdown.GroupLabel>Default</Dropdown.GroupLabel>
+                  <Dropdown.GroupLabel>{t('Default')}</Dropdown.GroupLabel>
                   <For each={defaults()}>{(theme) => themeItem(theme)}</For>
                 </Dropdown.Group>
               </Show>
               <Show when={customs().length > 0}>
                 <Dropdown.Group>
-                  <Dropdown.GroupLabel>Custom</Dropdown.GroupLabel>
+                  <Dropdown.GroupLabel>{t('Custom')}</Dropdown.GroupLabel>
                   <For each={customs()}>
                     {(theme) => themeItem(theme, true)}
                   </For>
@@ -431,7 +438,7 @@ function InterfaceThemeSelect(props: {
               </Show>
               <Show when={defaults().length === 0 && customs().length === 0}>
                 <div class="px-3 py-4 text-center text-xs text-ink-muted">
-                  No themes match “{filter()}”
+                  {t('No themes match')} “{filter()}”
                 </div>
               </Show>
             </div>
@@ -444,7 +451,7 @@ function InterfaceThemeSelect(props: {
               >
                 <span class="flex items-center gap-2 text-ink-muted">
                   <PlusIcon class="size-4" />
-                  New theme
+                  {t('New theme')}
                 </span>
               </Dropdown.Item>
             </Dropdown.Group>
@@ -454,7 +461,7 @@ function InterfaceThemeSelect(props: {
       <Show when={current()}>
         <ThemePillActions
           themeId={props.value()}
-          name={current()?.name ?? 'Theme'}
+          name={current()?.name ?? t('Theme')}
           onEdit={() =>
             props.editorOpen?.()
               ? props.onCloseEditor?.()
@@ -531,7 +538,9 @@ function ActiveThemeSelect(props: {
         maxLabelWidth="max-w-none"
         theme={activeTheme()}
         name={
-          themeMode() === 'system' ? 'System preference' : activeTheme().name
+          themeMode() === 'system'
+            ? t('System preference')
+            : activeTheme().name
         }
       />
       <Dropdown.Content
@@ -551,9 +560,9 @@ function ActiveThemeSelect(props: {
                 <span class="flex min-w-0 flex-1 items-center gap-2">
                   <ThemeChips theme={systemTheme()} size="sm" />
                   <span class="flex min-w-0 flex-col">
-                    <span class="truncate">System preference</span>
+                    <span class="truncate">{t('System preference')}</span>
                     <span class="text-xs text-ink-extra-muted">
-                      Currently {systemMode() === 'dark' ? 'Dark' : 'Light'}
+                      {t('Currently')} {t(systemMode() === 'dark' ? 'Dark' : 'Light')}
                     </span>
                   </span>
                 </span>
@@ -606,13 +615,13 @@ function ActiveThemeRow() {
 
   const activeName = () =>
     themes().find((theme) => theme.id === resolveActiveThemeId())?.name ??
-    'Unsaved Theme';
+    t('Unsaved Theme');
 
   return (
     <>
       <SettingsRow
-        label="Active theme"
-        description="Match your system, or always use light or dark."
+        label={t('Active theme')}
+        description={t('Match your system, or always use light or dark.')}
         stackOnNarrow
       >
         <div class="flex items-center gap-1">
@@ -652,8 +661,37 @@ export function Appearance() {
   return (
     // Soften any stray `b4` edge in the theme editor to the muted `b3` tone.
     <div class="h-full" style={{ '--b4l': 'var(--b3l)' }}>
-      <SettingsPage title="Appearance">
-        <SettingsSection title="Color Theme">
+      <SettingsPage title={t('Appearance')}>
+        <SettingsSection
+          title={t('Language and region')}
+          description={t('Changes are saved automatically and apply immediately.')}
+        >
+          <SettingsCard>
+            <SettingsRow
+              label={t('Language')}
+              description={t(
+                'Choose the language used for menus, settings, and application controls.'
+              )}
+            >
+              <select
+                class="min-w-40 rounded-md border border-edge bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-accent"
+                aria-label={t('Language')}
+                value={locale()}
+                onChange={(event) =>
+                  setLocale(event.currentTarget.value as AppLocale)
+                }
+              >
+                <For each={supportedLocales}>
+                  {(option) => (
+                    <option value={option.value}>{t(option.label)}</option>
+                  )}
+                </For>
+              </select>
+            </SettingsRow>
+          </SettingsCard>
+        </SettingsSection>
+
+        <SettingsSection title={t('Color Theme')}>
           {/* Establish a container so the rows can stack (label/description over
               the picker) when the panel is narrower than 460px. */}
           <SettingsCard class="@container">
@@ -665,15 +703,15 @@ export function Appearance() {
                 isn't System preference), since it fully determines the look. */}
             <Show when={themeMode() === 'system'}>
               <ThemeSelectorRow
-                label="Light theme"
-                description="Used when your system is set to light."
+                label={t('Light theme')}
+                description={t('Used when your system is set to light.')}
                 value={lightModeTheme}
                 onSelect={setLightModeTheme}
                 filter={(theme) => !isTokensDark(theme.tokens)}
               />
               <ThemeSelectorRow
-                label="Dark theme"
-                description="Used when your system is set to dark."
+                label={t('Dark theme')}
+                description={t('Used when your system is set to dark.')}
                 value={darkModeTheme}
                 onSelect={setDarkModeTheme}
                 filter={(theme) => isTokensDark(theme.tokens)}
@@ -682,11 +720,11 @@ export function Appearance() {
           </SettingsCard>
         </SettingsSection>
 
-        <SettingsSection title="Interface">
+        <SettingsSection title={t('Interface')}>
           <SettingsCard>
             <SettingsRow
-              label="Monochrome icons"
-              description="Use single-color icons across the app."
+              label={t('Monochrome icons')}
+              description={t('Use single-color icons across the app.')}
             >
               <ToggleSwitch
                 size="md"
@@ -695,8 +733,8 @@ export function Appearance() {
               />
             </SettingsRow>
             <SettingsRow
-              label="Show tooltips"
-              description="Show hover hints on buttons and controls."
+              label={t('Show tooltips')}
+              description={t('Show hover hints on buttons and controls.')}
             >
               <ToggleSwitch
                 size="md"

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import MacroLogo from '@core/component/MacroLogo';
 import ArrowLeftIcon from '@phosphor/arrow-left.svg';
 import { Button, cn } from '@ui';
@@ -71,7 +72,7 @@ export function OnboardingLessonActions(props: LessonActionsProps) {
               : 'justify-between'
           )}
         >
-          Skip lesson
+          {t('Skip lesson')}
         </button>
       </div>
     </Show>
@@ -79,7 +80,7 @@ export function OnboardingLessonActions(props: LessonActionsProps) {
 }
 
 export function OnboardingLessonTitle(props: LessonProps) {
-  return <>{props.lesson.definition.title}</>;
+  return <>{t(props.lesson.definition.title)}</>;
 }
 
 export function OnboardingLessonSubtitle(
@@ -87,7 +88,7 @@ export function OnboardingLessonSubtitle(
 ) {
   return (
     <Show when={props.lesson.definition.subtitle}>
-      <p class={props.class}>{props.lesson.definition.subtitle}</p>
+      <p class={props.class}>{t(props.lesson.definition.subtitle ?? '')}</p>
     </Show>
   );
 }
@@ -113,7 +114,7 @@ export function OnboardingDesktopHeader(
               class="mt-6 gap-1.5 rounded-xs"
             >
               <ArrowLeftIcon class="size-4" />
-              Back
+              {t('Back')}
             </Button>
           )}
         </Show>

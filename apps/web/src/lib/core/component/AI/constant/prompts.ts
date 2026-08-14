@@ -1,8 +1,11 @@
+import { IS_MAC } from '@core/constant/isMac';
 import { useUserContext } from '@core/context/user';
 import { useInstructionsMdTextQuery } from '@queries/storage/instructions-md';
 import { authServiceClient } from '@service-auth/client';
 import { createResource } from 'solid-js';
 import { getOpenEntitiesPrompt } from './openEntitiesPrompt';
+
+const PRIMARY_MODIFIER = IS_MAC ? 'CMD' : 'CTRL';
 
 const ABOUT_MACRO = `
 Macro is an AI workspace with all the latest models and built-in editors for pdfs, docs, notes, images, diagrams, chats and more. Macro is like ChatGPT but you can do all your work inside it+
@@ -13,11 +16,11 @@ List of support file types
 - Code: We embed VS Code's editor. Write and refactor with AI.
 - Images: Reference images in AI chat.
 Keyboard shortcuts
-I've written the below shortcuts for Mac users. If you're on Windows, use ctrl key instead of cmd.
-Hit CMD+K to open the quick search menu.
+The shortcuts below match the user's operating system.
+Hit ${PRIMARY_MODIFIER}+K to open the quick search menu.
 Start typing to search or use your arrow keys to navigate results
 Hit enter to open the file or use <- or -> to tile the file in split-screen mode
-Hit CMD+. to close or open the side panel.
+Hit ${PRIMARY_MODIFIER}+. to close or open the side panel.
 
 Attach files to chats with '@'. If a user is expecting you to have context of a document and you don't, remind them to attach it to your conversation with '@'
 

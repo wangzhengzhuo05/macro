@@ -12,6 +12,8 @@
     "haptics:allow-notification-feedback",
     "haptics:allow-selection-feedback",
     "haptics:allow-vibrate",
+    "safe-area-insets:default",
+    "notifications:default",
     "log:default",
     "auth:allow-authenticate",
     "device-info:default",

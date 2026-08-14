@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBuildCommand": ""
+  },
+  "bundle": {
+    "windows": {
+      "signCommand": {
+        "cmd": "/workspace/tooling/scripts/sign-windows-binary.sh",
+        "args": ["%1"]
+      }
+    }
+  }
+}

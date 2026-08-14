@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CheckIcon from '@phosphor/check.svg';
 import { cn, Layer } from '@ui';
 import {
@@ -108,7 +109,11 @@ export function HotkeyCallout(props: HotkeyCalloutProps) {
   });
 
   return (
-    <CalloutShell leader="Type" label={props.label} completed={props.completed}>
+    <CalloutShell
+      leader={t('Type')}
+      label={props.label}
+      completed={props.completed}
+    >
       <style>{`
         @keyframes hotkey-pulse {
           0%   { outline: 2px solid rgb(from var(--color-accent) r g b / 0.8); outline-offset: 0px; }
@@ -181,7 +186,7 @@ interface ClickCalloutProps {
 export function ClickCallout(props: ClickCalloutProps) {
   return (
     <CalloutShell
-      leader="Click"
+      leader={t('Click')}
       label={props.label}
       completed={props.completed}
     >
@@ -225,7 +230,7 @@ export function ContinueButton(props: ContinueButtonProps) {
       )}
       onClick={props.onClick}
     >
-      {props.label ?? 'Continue'}
+      {props.label ?? t('Continue')}
       {/*<span
         class={cn(
           'text-sm px-3 py-1 border rounded-sm flex items-center gap-1 border-surface/50 text-surface',

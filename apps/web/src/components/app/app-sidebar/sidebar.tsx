@@ -22,6 +22,7 @@ import {
 } from '@app/features/team-invitations/invite-modal';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
 import { useHotkeyInterceptor } from '@app/signal/hotkeyRoot';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { useCallContextOptional } from '@channel/Call/CallContext';
@@ -53,6 +54,7 @@ import {
   ENABLE_NEW_PRICING_OVERRIDE,
   ENABLE_REMINDERS,
 } from '@core/constant/featureFlags';
+import { IS_MAC } from '@core/constant/isMac';
 import {
   type SettingsTab,
   useSettingsState,
@@ -516,7 +518,7 @@ export const GoToHotkeys = () => {
         hotkey: link.hotkey,
         scopeId: link.standaloneHotkey ? 'global' : GO_TO_COMMAND_SCOPE,
         hotkeyToken: link.hotkeyToken,
-        description: `Go to ${link.label}`,
+        description: `Go to ${t(link.label)}`,
         keyDownHandler: openSidebarView,
         icon: link.icon,
       });
@@ -549,7 +551,7 @@ const SidebarSectionMenu = (props: {
     <Dropdown.Trigger
       variant="ghost"
       class="opacity-0 group-hover/section:opacity-100 focus-visible:opacity-100 transition-opacity rounded-md size-5 min-h-0 p-0 bg-transparent hover:bg-ink/6 [&_svg]:size-3.5"
-      label={`Customize ${props.label}`}
+      label={`${t('Customize')} ${t(props.label)}`}
       onMouseDown={(e: MouseEvent) => {
         if (e.button !== 0) return;
         e.preventDefault();
@@ -561,7 +563,7 @@ const SidebarSectionMenu = (props: {
     </Dropdown.Trigger>
     <Dropdown.Content class="w-56 shadow-menu">
       <Dropdown.Group>
-        <Dropdown.GroupLabel>Customize</Dropdown.GroupLabel>
+        <Dropdown.GroupLabel>{t('Customize')}</Dropdown.GroupLabel>
         <For each={props.options}>
           {(option) => (
             <Dropdown.CheckboxItem
@@ -569,7 +571,7 @@ const SidebarSectionMenu = (props: {
               onChange={() => props.onToggle(option.id)}
               closeOnSelect={false}
             >
-              <span class="flex-1 truncate">{option.label}</span>
+              <span class="flex-1 truncate">{t(option.label)}</span>
             </Dropdown.CheckboxItem>
           )}
         </For>
@@ -591,7 +593,7 @@ const TryCardRow = (props: { item: TryCardItem }) => {
   return (
     <button
       type="button"
-      aria-label={props.item.label}
+      aria-label={t(props.item.label)}
       class="flex h-7 w-full items-center justify-start gap-2 rounded-md px-1.5 py-0 text-sm font-medium text-ink-muted outline-none hover:bg-ink/5 hover:text-ink focus-visible:bg-ink/5 focus-visible:text-ink [&_svg]:size-3.5"
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
@@ -604,7 +606,9 @@ const TryCardRow = (props: { item: TryCardItem }) => {
       <span class="size-5 shrink-0 flex items-center justify-center">
         <Dynamic component={props.item.icon} triggerAnimation={isHovering()} />
       </span>
-      <span class="min-w-0 flex-1 truncate text-left">{props.item.label}</span>
+      <span class="min-w-0 flex-1 truncate text-left">
+        {t(props.item.label)}
+      </span>
     </button>
   );
 };
@@ -614,16 +618,16 @@ const TryCard = (props: {
   onDismiss: () => void;
 }) => (
   <Layer depth={1}>
-    <section aria-label="Quick Start" class="relative group/try-card w-full">
+    <section aria-label={t('Quick Start')} class="relative group/try-card w-full">
       <div class="rounded-lg border border-ink-muted/8 bg-ink-muted/2.5 overflow-hidden">
         <header class="flex items-center gap-2 min-w-0 px-2.5 py-1.5 border-b border-ink-muted/8">
           <h3 class="flex-1 min-w-0 text-xs font-medium text-ink leading-tight m-0">
-            Quick Start
+            {t('Quick Start')}
           </h3>
           <Button
             variant="ghost"
             class="shrink-0 size-5 rounded-sm p-0 [&_svg]:size-3"
-            label="Dismiss Quick Start"
+            label={t('Dismiss Quick Start')}
             onClick={(e) => {
               e.stopPropagation();
               props.onDismiss();
@@ -708,14 +712,17 @@ const SidebarDropdownLink = (
       <ContextMenu.Portal>
         <ContextMenuContent class="z-tool-tip! text-xs text-ink-muted">
           <MenuItem
-            text="Open in new split"
+            text={t('Open in new split')}
             onClick={openInNewSplit}
             disabled={!canOpenInNewSplit()}
           />
           <Show when={canOpenFullscreen()}>
-            <MenuItem text="Open fullscreen" onClick={openFullscreen} />
+            <MenuItem text={t('Open fullscreen')} onClick={openFullscreen} />
           </Show>
-          <MenuItem text="Open in current split" onClick={openInCurrentSplit} />
+          <MenuItem
+            text={t('Open in current split')}
+            onClick={openInCurrentSplit}
+          />
         </ContextMenuContent>
       </ContextMenu.Portal>
     </ContextMenu>
@@ -739,7 +746,7 @@ const SidebarDropdownLink = (
           <Dynamic component={props.icon} triggerAnimation={isHovering()} />
         </div>
       </Show>
-      <span class="min-w-0 flex-1 truncate text-ink">{props.label}</span>
+      <span class="min-w-0 flex-1 truncate text-ink">{t(props.label)}</span>
       <Hotkey token={props.hotkeyToken} theme="subtle" class="ml-6" />
     </Dropdown.Item>
   );
@@ -780,7 +787,7 @@ const SidebarHeaderSearchButton = (props: { link: SidebarItem }) => {
     <Button
       size="icon-sm"
       class="[&_svg]:size-4!"
-      label="Search"
+      label={t('Search')}
       hotkey={props.link.hotkeyToken}
       onMouseDown={(e) => {
         if (e.button !== 0) return;
@@ -919,7 +926,7 @@ const SidebarSettingsWidget = (props: SidebarSettingsWidgetProps) => {
                     class="size-4 shrink-0 text-ink-extra-muted"
                   />
                 </span>
-                <span class="flex-1 text-ink">{link().label}</span>
+                <span class="flex-1 text-ink">{t(link().label)}</span>
                 <Hotkey
                   // Hardcoding this so that we can include the command scope activation
                   shortcut="g s"
@@ -934,9 +941,9 @@ const SidebarSettingsWidget = (props: SidebarSettingsWidgetProps) => {
             onSelect={() => CommandState.open()}
           >
             <span class="size-5 flex items-center justify-center text-ink-extra-muted">
-              ⌘
+              {IS_MAC ? '⌘' : 'Ctrl'}
             </span>
-            <span class="flex-1 text-ink">Command menu</span>
+            <span class="flex-1 text-ink">{t('Command menu')}</span>
             <Hotkey
               token={TOKENS.global.commandMenu}
               theme="subtle"
@@ -950,7 +957,7 @@ const SidebarSettingsWidget = (props: SidebarSettingsWidgetProps) => {
             <span class="size-5 flex items-center justify-center">
               <GearIcon class="size-4 shrink-0 text-ink-extra-muted" />
             </span>
-            <span class="flex-1 text-ink">Settings</span>
+            <span class="flex-1 text-ink">{t('Settings')}</span>
             <Hotkey
               token={TOKENS.global.toggleSettings}
               theme="subtle"
@@ -964,7 +971,7 @@ const SidebarSettingsWidget = (props: SidebarSettingsWidgetProps) => {
             <span class="size-5 flex items-center justify-center">
               <SignOutIcon class="size-4 shrink-0" />
             </span>
-            <span>Log out</span>
+            <span>{t('Log out')}</span>
           </Dropdown.Item>
         </Dropdown.Group>
       </Dropdown.Content>
@@ -1099,7 +1106,7 @@ const TeamInviteSidebarPromo = (props: { invite: TeamInviteDetails }) => {
 
   return (
     <SidebarPromoCard
-      label="Team invitation"
+      label={t('Team invitation')}
       description={`${inviterName() || 'A teammate'} invited you to join a team as ${props.invite.team_role}.`}
       primaryAction={{
         label: 'Accept',
@@ -1517,13 +1524,13 @@ export const AppSidebar = (props: AppSidebarProps) => {
           class="size-full overflow-y-auto flex flex-col gap-3"
         >
           <CollapsibleSidebarSection
-            label="Workspace"
+            label={t('Workspace')}
             persistKey="workspace"
             items={workspaceItems()}
             headerMenu={() => (
               <div class="pointer-events-auto">
                 <SidebarSectionMenu
-                  label="Workspace"
+                  label={t('Workspace')}
                   options={sectionMenuOptionsFor(WORKSPACE_LINK_IDS)}
                   onToggle={toggleSectionVisibility}
                   onOpenChange={handleWorkspaceContextMenuOpenChange}
@@ -1596,18 +1603,20 @@ export const AppSidebar = (props: AppSidebarProps) => {
           }
         >
           <SidebarPromoCard
-            label="Upgrade to Premium"
-            description="Unlock MCP integrations, better AI models, and team collaboration."
+            label={t('Upgrade to Premium')}
+            description={t(
+              'Unlock MCP integrations, better AI models, and team collaboration.'
+            )}
             onDismiss={() => {
               setPremiumCardDismissed(true);
               setPremiumHintVisible(true);
             }}
             primaryAction={{
-              label: 'Upgrade',
+              label: t('Upgrade'),
               onClick: () => openSettingsTab('Billing'),
             }}
             secondaryAction={{
-              label: 'Later',
+              label: t('Later'),
               onClick: () => {
                 setPremiumCardDismissed(true);
                 setPremiumHintVisible(true);
@@ -1627,11 +1636,11 @@ export const AppSidebar = (props: AppSidebarProps) => {
           }
         >
           <SidebarPromoHint
-            title="Maybe later"
-            message="You can upgrade anytime from Account settings."
+            title={t('Maybe later')}
+            message={t('You can upgrade anytime from Account settings.')}
             onDone={() => setPremiumHintVisible(false)}
             secondaryAction={{
-              label: 'Take me there',
+              label: t('Take me there'),
               onClick: () => openSettingsTab('Account'),
             }}
           />
@@ -1807,7 +1816,7 @@ const SidebarLink = (props: SidebarLinkProps) => {
         fullWidth
         tooltipPlacement="right"
         onMouseEnter={() => setIsHovering(true)}
-        label={`Go to ${props.label}`}
+        label={`Go to ${t(props.label)}`}
         hotkey={
           props.standaloneHotkey
             ? props.hotkeyToken
@@ -1902,7 +1911,7 @@ const SidebarLink = (props: SidebarLinkProps) => {
         </Show>
 
         <div class="flex items-center gap-1 group-data-[slim=true]/sidebar:hidden">
-          <span class="whitespace-nowrap">{props.label}</span>
+          <span class="whitespace-nowrap">{t(props.label)}</span>
         </div>
 
         <Show
