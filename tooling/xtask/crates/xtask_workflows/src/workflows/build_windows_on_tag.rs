@@ -1,29 +1,35 @@
-//! `Build Windows NSIS` — reusable workflow that cross-compiles the Tauri
-//! desktop application inside a Linux Docker build. Called from
-//! [`super::build_desktop_on_tag`].
+//! `Build Windows NSIS` — cross-compiles the Tauri desktop application inside
+//! a Linux Docker build. It can be called by [`super::build_desktop_on_tag`] or
+//! triggered directly by a `windows-v*` tag for a Windows-only release.
 
-use gh_workflow::{Event, Job, Run, Step, Use, Workflow, WorkflowCall, WorkflowCallInput};
+use gh_workflow::{
+    Event, Expression, Job, Level, Permissions, Push, Run, Step, Use, Workflow, WorkflowCall,
+    WorkflowCallInput,
+};
 
-use crate::workflows::{build_appimage_on_tag, runners, steps, vars};
+use crate::workflows::{steps, vars};
+
+const WINDOWS_TAG_PATTERN: &str = "windows-v[0-9]*";
+const WINDOWS_REF: &str = "${{ inputs.ref || github.ref }}";
 
 /// Build the reusable workflow.
 pub fn build_windows() -> Workflow {
     Workflow::new("Build Windows NSIS")
-        .on(
-            Event::default().workflow_call(WorkflowCall::default().add_input(
+        .on(Event::default()
+            .push(Push::default().add_tag(WINDOWS_TAG_PATTERN))
+            .workflow_call(WorkflowCall::default().add_input(
                 "ref",
                 WorkflowCallInput {
                     description: "Git ref to check out and build".into(),
-                    required: true,
+                    required: false,
                     input_type: "string".into(),
                     default: None,
                 },
-            )),
-        )
-        .add_job("build-windows", build_windows_job("${{ inputs.ref }}"))
+            )))
+        .add_job("build-windows", build_windows_job(WINDOWS_REF))
         .add_job(
             "publish-windows",
-            publish_windows_job("${{ inputs.ref }}").add_needs("build-windows"),
+            publish_windows_job(WINDOWS_REF).add_needs("build-windows"),
         )
 }
 
@@ -31,7 +37,7 @@ pub fn build_windows() -> Workflow {
 pub fn build_windows_job(ref_expr: &str) -> Job {
     Job::default()
         .name("Build Windows NSIS")
-        .runs_on(runners::Runner::RustCi.to_string())
+        .runs_on("ubuntu-latest")
         .add_step(steps::checkout_ref(ref_expr))
         .add_step(setup_buildx())
         .add_step(steps::derive_artifact_metadata(ref_expr))
@@ -43,15 +49,33 @@ pub fn build_windows_job(ref_expr: &str) -> Job {
 }
 
 fn publish_windows_job(ref_expr: &str) -> Job {
-    build_appimage_on_tag::publish_job(ref_expr, xtask_paths::runtime_path!("release-artifacts/*"))
+    Job::default()
+        .name("Upload Windows Release Artifacts")
+        .runs_on("ubuntu-latest")
+        .permissions(Permissions {
+            contents: Some(Level::Write),
+            ..Default::default()
+        })
+        .add_step(steps::derive_artifact_metadata(ref_expr))
+        .add_step(steps::download_artifacts(xtask_paths::runtime_path!(
+            "release-artifacts"
+        )))
+        .add_step(
+            steps::upload_release_artifacts(xtask_paths::runtime_path!(
+                "release-artifacts/*"
+            ))
+            .if_condition(Expression::new(
+                "startsWith(steps.metadata.outputs.tag, 'v') || startsWith(steps.metadata.outputs.tag, 'windows-v')",
+            )),
+        )
 }
 
 fn setup_buildx() -> Step<Use> {
-    Step::new("Set up Namespace Docker builder").uses(
-        "namespacelabs",
-        "nscloud-setup-buildx-action",
-        "d059ed7184f0bc7c8b27e8810cea153d02bcc6dd",
-    )
+    Step::new("Set up Docker Buildx").uses(
+        "docker",
+        "setup-buildx-action",
+        "8d2750c68a42422c14e847fe6c8ac0403b4cbd6f",
+    ) // v3
 }
 
 fn build_installer() -> Step<Run> {
@@ -79,3 +103,6 @@ fn build_installer() -> Step<Run> {
             vars::WINDOWS_CODE_SIGNING_CERTIFICATE_PASSWORD,
         ))
 }
+
+#[cfg(test)]
+mod test;

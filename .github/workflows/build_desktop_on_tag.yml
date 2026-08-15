@@ -347,15 +347,15 @@ jobs:
     needs:
     - resolve-ref
     name: Build Windows NSIS
-    runs-on: namespace-profile-linux-rust-ci
+    runs-on: ubuntu-latest
     steps:
     - name: Checkout Repo
       uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
       with:
         ref: ${{ needs.resolve-ref.outputs.ref }}
         persist-credentials: 'false'
-    - name: Set up Namespace Docker builder
-      uses: namespacelabs/nscloud-setup-buildx-action@d059ed7184f0bc7c8b27e8810cea153d02bcc6dd
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
     - id: metadata
       name: Derive artifact metadata
       run: |

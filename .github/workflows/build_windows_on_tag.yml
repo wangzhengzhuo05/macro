@@ -2,24 +2,26 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/build_windows_on_tag.rs
 name: Build Windows NSIS
 'on':
+  push:
+    tags:
+    - windows-v[0-9]*
   workflow_call:
     inputs:
       ref:
         description: Git ref to check out and build
-        required: true
         type: string
 jobs:
   build-windows:
     name: Build Windows NSIS
-    runs-on: namespace-profile-linux-rust-ci
+    runs-on: ubuntu-latest
     steps:
     - name: Checkout Repo
       uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
       with:
-        ref: ${{ inputs.ref }}
+        ref: ${{ inputs.ref || github.ref }}
         persist-credentials: 'false'
-    - name: Set up Namespace Docker builder
-      uses: namespacelabs/nscloud-setup-buildx-action@d059ed7184f0bc7c8b27e8810cea153d02bcc6dd
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
     - id: metadata
       name: Derive artifact metadata
       run: |
@@ -33,7 +35,7 @@ jobs:
         echo "safe_tag=$safe_tag" >> "$GITHUB_OUTPUT"
       shell: bash
       env:
-        RAW_REF: ${{ inputs.ref }}
+        RAW_REF: ${{ inputs.ref || github.ref }}
     - name: Build and validate Windows installer in Docker
       run: |
         set -euo pipefail
@@ -61,7 +63,7 @@ jobs:
   publish-windows:
     needs:
     - build-windows
-    name: Upload Release Artifacts
+    name: Upload Windows Release Artifacts
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -79,14 +81,14 @@ jobs:
         echo "safe_tag=$safe_tag" >> "$GITHUB_OUTPUT"
       shell: bash
       env:
-        RAW_REF: ${{ inputs.ref }}
+        RAW_REF: ${{ inputs.ref || github.ref }}
     - name: Download Build Artifacts
       uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
       with:
         path: release-artifacts
         merge-multiple: 'true'
     - name: Upload Release Artifacts
-      if: startsWith(steps.metadata.outputs.tag, 'v')
+      if: startsWith(steps.metadata.outputs.tag, 'v') || startsWith(steps.metadata.outputs.tag, 'windows-v')
       uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
       with:
         tag_name: ${{ steps.metadata.outputs.tag }}
