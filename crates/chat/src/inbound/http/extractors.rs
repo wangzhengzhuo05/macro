@@ -59,6 +59,16 @@ impl<Auth, P> ChatModelAccess<Auth, P> {
         ModelAccessServiceImpl.has_access(self.professional, model_id)
     }
 
+    /// Whether the user may use the model when the request is funded by their
+    /// own provider API key.
+    pub fn has_access_with_customer_key(&self, model_id: &str, has_customer_key: bool) -> bool {
+        ModelAccessServiceImpl.has_access_with_customer_key(
+            self.professional,
+            has_customer_key,
+            model_id,
+        )
+    }
+
     /// The default model for this user — the best one they're entitled to.
     pub fn best_model(&self) -> &'static str {
         ModelAccessServiceImpl.best_model(self.professional)
@@ -178,5 +188,14 @@ mod test {
         let acc = access(&[PermissionId::WriteEmailTool, PermissionId::ReadDocxEditor]);
         assert!(!acc.professional());
         assert!(!acc.has_access("anthropic/claude-opus-5"));
+    }
+
+    #[test]
+    fn customer_key_unlocks_supported_provider_without_professional_permission() {
+        let free = access(&[]);
+        assert!(free.has_access_with_customer_key("anthropic/claude-opus-5", true));
+        assert!(free.has_access_with_customer_key("openai/gpt-5.5", true));
+        assert!(free.has_access_with_customer_key("customer/openai-compatible", true));
+        assert!(!free.has_access_with_customer_key("other/model", true));
     }
 }

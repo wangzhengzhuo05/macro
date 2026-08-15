@@ -26,6 +26,18 @@ pub enum AgentError {
     /// Model id missing a `provider/` segment.
     #[error("malformed model")]
     MalformedModel(String),
+    /// The provider cannot be configured with a customer-supplied API key.
+    #[error("provider does not support customer API keys [{0}]")]
+    UnsupportedCustomerKeyProvider(String),
+    /// A customer OpenAI-compatible endpoint is invalid or unsafe.
+    #[error("invalid customer OpenAI-compatible endpoint: {0}")]
+    InvalidCustomerProviderEndpoint(String),
+    /// A customer OpenAI-compatible endpoint could not be resolved safely.
+    #[error("unable to resolve customer OpenAI-compatible endpoint")]
+    CustomerProviderEndpointResolution,
+    /// Failed to construct the restricted HTTP client for a customer endpoint.
+    #[error("unable to construct customer OpenAI-compatible HTTP client")]
+    CustomerProviderHttpClient,
     /// Expected env var
     #[error(transparent)]
     EnvVar(#[from] macro_env_var::VarNameErr),

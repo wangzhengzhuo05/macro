@@ -68,7 +68,7 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
         label: 'Connections',
         icon: CpuIcon,
       },
-      { tab: 'Agent', label: 'MCP server', icon: PlugIcon },
+      { tab: 'Agent', label: 'AI Agent', icon: PlugIcon },
       { tab: 'Bots', label: 'Bots', icon: BotIcon },
     ],
   },

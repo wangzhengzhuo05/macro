@@ -9,6 +9,60 @@ fn send_chat_message_request_accepts_arbitrary_model_string() {
     .unwrap();
 
     assert_eq!(request.model, "custom-provider/custom-model");
+    assert!(request.provider_api_key.is_none());
+    assert!(request.openai_compatible.is_none());
+}
+
+#[test]
+fn openai_compatible_configuration_is_trimmed_and_validated() {
+    let request: HttpSendChatMessageRequest = serde_json::from_value(serde_json::json!({
+        "content": "hello",
+        "model": "customer/openai-compatible",
+        "openai_compatible": {
+            "base_url": " https://api.example.com/v1 ",
+            "api_key": " key ",
+            "model": " vendor/model "
+        }
+    }))
+    .unwrap();
+    let provider = validate_openai_compatible(request.openai_compatible.as_ref())
+        .unwrap()
+        .unwrap();
+    assert_eq!(provider.base_url, "https://api.example.com/v1");
+    assert_eq!(provider.api_key, "key");
+    assert_eq!(provider.model, "vendor/model");
+}
+
+#[test]
+fn openai_compatible_configuration_rejects_missing_fields() {
+    let provider = HttpOpenAiCompatibleProvider {
+        base_url: " ".to_string(),
+        api_key: "key".to_string(),
+        model: "model".to_string(),
+    };
+    assert!(validate_openai_compatible(Some(&provider)).is_err());
+}
+
+#[test]
+fn customer_api_key_is_accepted() {
+    let request: HttpSendChatMessageRequest = serde_json::from_value(serde_json::json!({
+        "content": "hello",
+        "model": "openai/gpt-5.6",
+        "provider_api_key": "sk-customer",
+    }))
+    .unwrap();
+
+    assert_eq!(request.provider_api_key.as_deref(), Some("sk-customer"));
+}
+
+#[test]
+fn customer_api_key_validation_trims_and_rejects_oversized_values() {
+    assert_eq!(
+        validate_customer_api_key(Some("  sk-customer  ")).unwrap(),
+        Some("sk-customer".to_string())
+    );
+    assert_eq!(validate_customer_api_key(Some("   ")).unwrap(), None);
+    assert!(validate_customer_api_key(Some(&"x".repeat(MAX_CUSTOMER_API_KEY_LENGTH + 1))).is_err());
 }
 
 fn text(s: &str) -> AssistantMessagePart {

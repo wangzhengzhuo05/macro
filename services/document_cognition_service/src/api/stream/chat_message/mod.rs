@@ -69,7 +69,7 @@ pub(crate) async fn attach_bearer_token(
 
 /// HTTP request payload for sending a chat message.
 /// Unlike the WebSocket payload, this does not include stream_id as it's generated server-side.
-#[derive(Debug, Serialize, Deserialize, ToSchema, Clone)]
+#[derive(Deserialize, ToSchema, Clone)]
 pub struct HttpSendChatMessageRequest {
     /// The content of the message
     pub content: String,
@@ -86,6 +86,25 @@ pub struct HttpSendChatMessageRequest {
     /// Which toolset to use. Defaults to `all`
     #[serde(default)]
     pub toolset: ToolSet,
+    /// Optional customer-supplied API key for the provider encoded in `model`.
+    /// The key is used only for this request and is never persisted.
+    #[serde(default)]
+    pub provider_api_key: Option<String>,
+    /// Optional request-scoped OpenAI Chat Completions compatible provider.
+    /// Its credentials are validated, used for this request, and never stored.
+    #[serde(default)]
+    pub openai_compatible: Option<HttpOpenAiCompatibleProvider>,
+}
+
+/// Customer-owned OpenAI Chat Completions compatible provider configuration.
+#[derive(Deserialize, ToSchema, Clone)]
+pub struct HttpOpenAiCompatibleProvider {
+    /// Public HTTPS API base URL, normally ending in `/v1`.
+    pub base_url: String,
+    /// Provider API key sent as a Bearer token.
+    pub api_key: String,
+    /// Provider-specific model id passed through unchanged.
+    pub model: String,
 }
 
 /// Response for initiating a chat message stream
@@ -166,6 +185,20 @@ async fn send_chat_message_inner(
     let ctx = Arc::new(state);
     let jwt_token = bearer.0;
 
+    let customer_api_key = validate_customer_api_key(request.provider_api_key.as_deref())?;
+    let openai_compatible = validate_openai_compatible(request.openai_compatible.as_ref())?;
+    if customer_api_key.is_some() && openai_compatible.is_some() {
+        return Err(bad_customer_provider_request(
+            "Choose either a native provider key or an OpenAI-compatible provider",
+        ));
+    }
+    let is_compatible_model = request.model == "customer/openai-compatible";
+    if is_compatible_model != openai_compatible.is_some() {
+        return Err(bad_customer_provider_request(
+            "The OpenAI-compatible model requires its Base URL, API key, and model id",
+        ));
+    }
+
     // Generate message_id which also serves as the stream_id
     let message_id = uuid::Uuid::new_v4().to_string();
     let stream_id = message_id.clone();
@@ -177,14 +210,46 @@ async fn send_chat_message_inner(
 
     // The frontend selects the model; enforce the user's entitlement here.
     // Free users get Haiku; professional users get everything.
-    if !model_access.has_access(&request.model) {
+    let has_customer_credentials = customer_api_key.is_some() || openai_compatible.is_some();
+    if !model_access.has_access_with_customer_key(&request.model, has_customer_credentials) {
         return Err(ChatMessageError {
             error: format!("No access to model {}", request.model),
             stream_id: Some(stream_id.clone()),
             status: Some(StatusCode::FORBIDDEN),
         });
     }
-    let model = request.model.clone();
+    let model = openai_compatible
+        .as_ref()
+        .map(|provider| format!("customer/{}", provider.model))
+        .unwrap_or_else(|| request.model.clone());
+    let mut agent_loop =
+        AgentLoop::new(ctx.tool_service_context.recorder.clone()).with_model(&model);
+    if let Some(provider) = openai_compatible.as_ref() {
+        agent_loop = agent_loop
+            .with_customer_openai_compatible_provider(
+                &provider.base_url,
+                &provider.api_key,
+                &provider.model,
+            )
+            .await
+            .map_err(|error| {
+                tracing::warn!(error=?error, model = %model, "invalid customer OpenAI-compatible provider");
+                ChatMessageError {
+                    error: error.to_string(),
+                    stream_id: Some(stream_id.clone()),
+                    status: Some(StatusCode::BAD_REQUEST),
+                }
+            })?;
+    } else if let Some(api_key) = customer_api_key.as_deref() {
+        agent_loop = agent_loop.with_customer_api_key(api_key).map_err(|error| {
+            tracing::warn!(error=?error, model = %model, "invalid customer API key configuration");
+            ChatMessageError {
+                error: "The supplied API key cannot be used with this model".to_string(),
+                stream_id: Some(stream_id.clone()),
+                status: Some(StatusCode::BAD_REQUEST),
+            }
+        })?;
+    }
 
     // Try to get the chat first - if it doesn't exist or no chat_id provided, create it
     let (chat, actual_chat_id, created_new_chat) = if requested_chat_id.is_empty() {
@@ -350,6 +415,7 @@ async fn send_chat_message_inner(
         request.attachments.clone().unwrap_or_default(),
         durable_stream_id,
         cancellation_sub,
+        agent_loop,
     );
 
     Ok(Json(SendChatMessageResponse {
@@ -357,6 +423,63 @@ async fn send_chat_message_inner(
         message_id,
         chat_id: actual_chat_id,
     }))
+}
+
+const MAX_CUSTOMER_API_KEY_LENGTH: usize = 1024;
+const MAX_CUSTOMER_BASE_URL_LENGTH: usize = 2048;
+const MAX_CUSTOMER_MODEL_LENGTH: usize = 256;
+
+/// Apply transport-level validation without retaining or logging the raw key.
+fn validate_customer_api_key(api_key: Option<&str>) -> Result<Option<String>, ChatMessageError> {
+    let Some(api_key) = api_key.map(str::trim).filter(|key| !key.is_empty()) else {
+        return Ok(None);
+    };
+    if api_key.len() > MAX_CUSTOMER_API_KEY_LENGTH {
+        return Err(ChatMessageError {
+            error: "Provider API key is too long".to_string(),
+            stream_id: None,
+            status: Some(StatusCode::BAD_REQUEST),
+        });
+    }
+    Ok(Some(api_key.to_string()))
+}
+
+fn validate_openai_compatible(
+    provider: Option<&HttpOpenAiCompatibleProvider>,
+) -> Result<Option<HttpOpenAiCompatibleProvider>, ChatMessageError> {
+    let Some(provider) = provider else {
+        return Ok(None);
+    };
+    let base_url = provider.base_url.trim();
+    let model = provider.model.trim();
+    let api_key = validate_customer_api_key(Some(&provider.api_key))?
+        .ok_or_else(|| bad_customer_provider_request("Provider API key is required"))?;
+    if base_url.is_empty() || base_url.len() > MAX_CUSTOMER_BASE_URL_LENGTH {
+        return Err(bad_customer_provider_request(
+            "Provider Base URL is missing or too long",
+        ));
+    }
+    if model.is_empty()
+        || model.len() > MAX_CUSTOMER_MODEL_LENGTH
+        || model.chars().any(char::is_control)
+    {
+        return Err(bad_customer_provider_request(
+            "Provider model id is missing or invalid",
+        ));
+    }
+    Ok(Some(HttpOpenAiCompatibleProvider {
+        base_url: base_url.to_string(),
+        api_key,
+        model: model.to_string(),
+    }))
+}
+
+fn bad_customer_provider_request(message: &str) -> ChatMessageError {
+    ChatMessageError {
+        error: message.to_string(),
+        stream_id: None,
+        status: Some(StatusCode::BAD_REQUEST),
+    }
 }
 
 /// Helper function to create a new chat
@@ -472,7 +595,7 @@ fn resolve_pending_tool_calls(parts: Vec<AssistantMessagePart>) -> Vec<Assistant
 /// Creates a payload stream, publishes it via `from_async_stream`, and stores
 /// the conversation messages after the stream finishes.
 #[expect(clippy::too_many_arguments, reason = "matches WS handler signature")]
-#[tracing::instrument(skip(ctx, request, user_message_content, cancellation_sub))]
+#[tracing::instrument(skip(ctx, request, user_message_content, cancellation_sub, agent_loop))]
 fn stream_and_save_message(
     ctx: Arc<ApiContext>,
     request: Vec<ChatMessage>,
@@ -489,6 +612,7 @@ fn stream_and_save_message(
     user_message_attachments: Vec<Entity<'static>>,
     durable_stream_id: StreamId,
     cancellation_sub: CancellationSubscription,
+    agent_loop: AgentLoop,
 ) {
     tracing::trace!(request=?request, "streaming chat request");
     let tool_context = ctx.tool_service_context.clone();
@@ -529,10 +653,6 @@ fn stream_and_save_message(
             )
             .await,
         );
-        let agent_loop =
-            AgentLoop::new(tool_context.recorder.clone()).with_model(&model);
-
-
         let rig_messages = agent::to_rig_messages(&request);
         let usage_ctx = ai_usage::UsageContext::new(ai_usage::AiFeature::Chat, user_id.clone())
             .with_entity(macro_uuid::string_to_uuid(&chat_id).ok());

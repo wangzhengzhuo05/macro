@@ -18,6 +18,19 @@ impl ModelAccessService for ModelAccessServiceImpl {
     fn has_access(&self, professional: bool, model_id: &str) -> bool {
         professional || model_id == FREE_MODEL
     }
+
+    fn has_access_with_customer_key(
+        &self,
+        professional: bool,
+        has_customer_key: bool,
+        model_id: &str,
+    ) -> bool {
+        self.has_access(professional, model_id)
+            || (has_customer_key
+                && (model_id.starts_with("anthropic/")
+                    || model_id.starts_with("openai/")
+                    || model_id == "customer/openai-compatible"))
+    }
 }
 
 #[cfg(test)]

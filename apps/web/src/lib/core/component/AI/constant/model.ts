@@ -13,7 +13,8 @@ export const Model = {
   opus5: 'anthropic/claude-opus-5',
   haiku45: 'anthropic/claude-haiku-4-5',
   gpt56: 'openai/gpt-5.6',
-  gpt56Mini: 'openai/gpt-5.6-mini',
+  gpt56Luna: 'openai/gpt-5.6-luna',
+  openAiCompatible: 'customer/openai-compatible',
 } as const;
 
 // `Model` is both a value (the const above) and a type (the union of api ids).
@@ -30,7 +31,8 @@ export const MODEL_PRETTYNAME: ExhaustiveMap = {
   'anthropic/claude-opus-5': 'Opus 5',
   'anthropic/claude-haiku-4-5': 'Haiku 4.5',
   'openai/gpt-5.6': 'GPT-5.6',
-  'openai/gpt-5.6-mini': 'GPT-5.6 mini',
+  'openai/gpt-5.6-luna': 'GPT-5.6 Luna',
+  'customer/openai-compatible': 'Custom model',
 } as const;
 
 export const MODEL_PROVIDER_ICON: ExhaustiveMap = {
@@ -38,7 +40,8 @@ export const MODEL_PROVIDER_ICON: ExhaustiveMap = {
   'anthropic/claude-opus-5': AnthropicIcon,
   'anthropic/claude-haiku-4-5': AnthropicIcon,
   'openai/gpt-5.6': OpenAiIcon,
-  'openai/gpt-5.6-mini': OpenAiIcon,
+  'openai/gpt-5.6-luna': OpenAiIcon,
+  'customer/openai-compatible': OpenAiIcon,
 };
 
 /** Default model for paid users. */
@@ -51,8 +54,10 @@ export const DEFAULT_MODEL: TModel = Model.sonnet5;
  */
 export const FREE_DEFAULT_MODEL: TModel = Model.haiku45;
 
-/** Models a paid user may select — the full set. */
-export const PAID_MODELS: readonly TModel[] = Object.values(Model);
+/** Built-in models funded by a paid plan. Customer endpoints are separate. */
+export const PAID_MODELS: readonly TModel[] = Object.values(Model).filter(
+  (model) => model !== Model.openAiCompatible
+);
 
 /**
  * Models a free user may select. Free users only get the fast model
@@ -72,13 +77,47 @@ export function modelsForPlan(hasPaidAccess: boolean): readonly TModel[] {
   return hasPaidAccess ? PAID_MODELS : FREE_MODELS;
 }
 
+/** Models available through a paid plan, the free tier, or customer API keys. */
+export function modelsForAccess(
+  hasPaidAccess: boolean,
+  customerProviders: ReadonlySet<string>
+): readonly TModel[] {
+  if (hasPaidAccess) {
+    return customerProviders.has(MODEL_PROVIDER[Model.openAiCompatible])
+      ? [...PAID_MODELS, Model.openAiCompatible]
+      : PAID_MODELS;
+  }
+  const available = PAID_MODELS.filter(
+    (model) =>
+      model === FREE_DEFAULT_MODEL ||
+      customerProviders.has(MODEL_PROVIDER[model])
+  );
+  if (customerProviders.has(MODEL_PROVIDER[Model.openAiCompatible])) {
+    available.push(Model.openAiCompatible);
+  }
+  return available;
+}
+
+/** Best default model reachable through the user's plan and customer keys. */
+export function defaultModelForAccess(
+  hasPaidAccess: boolean,
+  customerProviders: ReadonlySet<string>
+): TModel {
+  if (hasPaidAccess) return DEFAULT_MODEL;
+  return (
+    PAID_MODELS.find((model) => customerProviders.has(MODEL_PROVIDER[model])) ??
+    FREE_DEFAULT_MODEL
+  );
+}
+
 /** Provider serving each model — mirrors the backend `provider` field. */
 export const MODEL_PROVIDER: ExhaustiveMap = {
   'anthropic/claude-sonnet-5': 'anthropic',
   'anthropic/claude-opus-5': 'anthropic',
   'anthropic/claude-haiku-4-5': 'anthropic',
   'openai/gpt-5.6': 'openai',
-  'openai/gpt-5.6-mini': 'openai',
+  'openai/gpt-5.6-luna': 'openai',
+  'customer/openai-compatible': 'openai-compatible',
 } as const;
 
 /** Options for {@link alternateProviderModel}. */
@@ -113,9 +152,6 @@ export function alternateProviderModel(
   excluded.add(MODEL_PROVIDER[current]);
 
   const candidates = options?.candidates;
-  const pool =
-    candidates && candidates.length > 0
-      ? candidates
-      : (Object.values(Model) as readonly TModel[]);
+  const pool = candidates && candidates.length > 0 ? candidates : PAID_MODELS;
   return pool.find((id) => !excluded.has(MODEL_PROVIDER[id]));
 }

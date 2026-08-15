@@ -12,7 +12,12 @@ import { For, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 
 /** A model and whether the current user may select it. */
-export type ModelOption = { id: TModel; available: boolean };
+export type ModelOption = {
+  id: TModel;
+  available: boolean;
+  /** Optional per-configuration display name, e.g. a custom model id. */
+  label?: string;
+};
 
 type ModelSelectorProps = {
   selectedModel?: TModel;
@@ -33,6 +38,10 @@ export function ModelSelector(props: ModelSelectorProps) {
   const model = () => props.selectedModel ?? DEFAULT_MODEL;
   const options = () =>
     props.models && props.models.length > 0 ? props.models : ALL_AVAILABLE;
+  const selectedOption = () =>
+    options().find((option) => option.id === model());
+  const selectedLabel = () =>
+    selectedOption()?.label ?? MODEL_PRETTYNAME[model()];
 
   const handleSelect = (option: ModelOption) => {
     if (option.available) {
@@ -48,11 +57,11 @@ export function ModelSelector(props: ModelSelectorProps) {
         variant="ghost"
         size={props.compact ? 'icon-sm' : 'sm'}
         class={cn('rounded-lg text-xs', !props.compact && 'gap-1.5')}
-        label={props.compact ? MODEL_PRETTYNAME[model()] : undefined}
+        label={props.compact ? selectedLabel() : undefined}
       >
         <Dynamic component={MODEL_PROVIDER_ICON[model()]} />
         <Show when={!props.compact}>
-          {MODEL_PRETTYNAME[model()]}
+          {selectedLabel()}
           <CaretDown />
         </Show>
       </Dropdown.Trigger>
@@ -71,7 +80,7 @@ export function ModelSelector(props: ModelSelectorProps) {
                   class="size-4 shrink-0"
                 />
                 <span class="flex-1 truncate text-xs">
-                  {MODEL_PRETTYNAME[option.id]}
+                  {option.label ?? MODEL_PRETTYNAME[option.id]}
                 </span>
                 <Show when={!option.available}>
                   <LockIcon class="size-3.5 shrink-0 text-ink-extra-muted" />

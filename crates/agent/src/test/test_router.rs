@@ -1,3 +1,4 @@
+use crate::AgentError;
 use crate::model::PredefinedModel;
 use crate::model::router::*;
 use crate::model::types::Model;
@@ -72,4 +73,58 @@ fn registered_openai_compatible_provider_routes_to_chat_completions() {
         router.route("local/llama-3.3-70b").unwrap(),
         RoutedModel::OpenAiChatCompletions(_)
     ));
+}
+
+#[test]
+fn customer_keys_only_replace_native_provider_clients() {
+    let router = test_router()
+        .with_customer_api_key("openai", "customer-key")
+        .unwrap();
+    assert!(matches!(
+        router.route("openai/gpt-5.5").unwrap(),
+        RoutedModel::OpenAiResponses(_)
+    ));
+
+    let result = test_router().with_customer_api_key("local", "customer-key");
+    assert!(matches!(
+        result,
+        Err(AgentError::UnsupportedCustomerKeyProvider(provider)) if provider == "local"
+    ));
+}
+
+#[tokio::test]
+async fn customer_compatible_provider_routes_to_chat_completions() {
+    let router = test_router()
+        .with_customer_openai_compatible_provider("https://1.1.1.1/v1", "customer-key")
+        .await
+        .unwrap();
+    assert!(matches!(
+        router.route("customer/vendor/model-id").unwrap(),
+        RoutedModel::OpenAiChatCompletions(_)
+    ));
+}
+
+#[tokio::test]
+async fn customer_compatible_provider_rejects_unsafe_endpoints() {
+    for endpoint in [
+        "http://api.example.com/v1",
+        "https://127.0.0.1/v1",
+        "https://10.0.0.1/v1",
+        "https://[::1]/v1",
+        "https://user:password@example.com/v1",
+    ] {
+        let result = test_router()
+            .with_customer_openai_compatible_provider(endpoint, "customer-key")
+            .await;
+        assert!(result.is_err(), "{endpoint} should be rejected");
+    }
+}
+
+#[test]
+fn public_ip_filter_covers_private_and_documentation_ranges() {
+    assert!(is_public_ipv4("1.1.1.1".parse().unwrap()));
+    assert!(!is_public_ipv4("100.64.0.1".parse().unwrap()));
+    assert!(!is_public_ipv4("198.51.100.1".parse().unwrap()));
+    assert!(is_public_ipv6("2606:4700:4700::1111".parse().unwrap()));
+    assert!(!is_public_ipv6("2001:db8::1".parse().unwrap()));
 }

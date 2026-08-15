@@ -30,3 +30,20 @@ fn professional_user_has_everything() {
     assert!(svc.has_access(true, GPT_5_5));
     assert!(svc.has_access(true, GPT_5_MINI));
 }
+
+#[test]
+fn customer_key_unlocks_models_from_supported_providers() {
+    let svc = ModelAccessServiceImpl;
+    assert!(svc.has_access_with_customer_key(false, true, OPUS));
+    assert!(svc.has_access_with_customer_key(false, true, GPT_5_5));
+    assert!(svc.has_access_with_customer_key(false, true, "customer/openai-compatible"));
+    assert!(!svc.has_access_with_customer_key(false, true, "custom/model"));
+}
+
+#[test]
+fn missing_customer_key_preserves_free_plan_access() {
+    let svc = ModelAccessServiceImpl;
+    assert!(svc.has_access_with_customer_key(false, false, HAIKU));
+    assert!(!svc.has_access_with_customer_key(false, false, OPUS));
+    assert!(!svc.has_access_with_customer_key(false, false, GPT_5_5));
+}

@@ -3,10 +3,12 @@ import { parseModel } from '../util/parse';
 import {
   alternateProviderModel,
   DEFAULT_MODEL,
+  defaultModelForAccess,
   defaultModelForPlan,
   FREE_DEFAULT_MODEL,
   MODEL_PROVIDER,
   Model,
+  modelsForAccess,
   modelsForPlan,
   type TModel,
 } from './model';
@@ -16,8 +18,8 @@ const PROVIDER_OF = (m: TModel) => MODEL_PROVIDER[m];
 describe('modelsForPlan / defaultModelForPlan', () => {
   it('gives paid users every model and an Anthropic-smart default', () => {
     const paid = modelsForPlan(true);
-    // Every known model is selectable for a paid user.
-    expect([...paid].sort()).toEqual([...Object.values(Model)].sort());
+    // Customer endpoints require their own credentials even on paid plans.
+    expect(paid).not.toContain(Model.openAiCompatible);
     expect(DEFAULT_MODEL).toBe(Model.sonnet5);
     expect(defaultModelForPlan(true)).toBe(DEFAULT_MODEL);
   });
@@ -29,6 +31,33 @@ describe('modelsForPlan / defaultModelForPlan', () => {
     // The premium models are *not* in a free user's selectable set.
     expect(free).not.toContain(Model.opus5);
     expect(free).not.toContain(Model.gpt56);
+  });
+});
+
+describe('modelsForAccess / defaultModelForAccess', () => {
+  it('unlocks only models backed by a configured customer provider', () => {
+    const openAiOnly = modelsForAccess(false, new Set(['openai']));
+    expect(openAiOnly).toContain(FREE_DEFAULT_MODEL);
+    expect(openAiOnly).toContain(Model.gpt56);
+    expect(openAiOnly).toContain(Model.gpt56Luna);
+    expect(openAiOnly).not.toContain(Model.opus5);
+    expect(defaultModelForAccess(false, new Set(['openai']))).toBe(Model.gpt56);
+  });
+
+  it('keeps the free default when no customer key is configured', () => {
+    expect(modelsForAccess(false, new Set())).toEqual([FREE_DEFAULT_MODEL]);
+    expect(defaultModelForAccess(false, new Set())).toBe(FREE_DEFAULT_MODEL);
+  });
+
+  it('unlocks an arbitrary OpenAI-compatible model only when configured', () => {
+    const configured = new Set(['openai-compatible']);
+    expect(modelsForAccess(false, configured)).toContain(
+      Model.openAiCompatible
+    );
+    expect(modelsForAccess(true, configured)).toContain(Model.openAiCompatible);
+    expect(modelsForAccess(true, new Set())).not.toContain(
+      Model.openAiCompatible
+    );
   });
 });
 
@@ -62,7 +91,7 @@ describe('alternateProviderModel', () => {
   it('only ever suggests a model the user has access to (stays within candidates)', () => {
     // Candidates model the user's accessible models. The suggestion must be
     // one of them, never a model outside the accessible set.
-    const candidates: TModel[] = [Model.haiku45, Model.gpt56Mini];
+    const candidates: TModel[] = [Model.haiku45, Model.gpt56Luna];
     const alt = alternateProviderModel(Model.opus5, { candidates });
     expect(candidates).toContain(alt);
     expect(PROVIDER_OF(alt!)).toBe('openai'); // the only different-provider candidate
@@ -72,7 +101,7 @@ describe('alternateProviderModel', () => {
     // User is on OpenAI but the only accessible model is also OpenAI — there is
     // no provider to fall back to.
     expect(
-      alternateProviderModel(Model.gpt56, { candidates: [Model.gpt56Mini] })
+      alternateProviderModel(Model.gpt56, { candidates: [Model.gpt56Luna] })
     ).toBeUndefined();
     // Likewise when every candidate shares the current (Anthropic) provider.
     expect(
@@ -86,7 +115,7 @@ describe('alternateProviderModel', () => {
     // Simulate a session where providers fail one after another. The caller
     // accumulates failed providers; the suggestion must avoid all of them, not
     // just the current model's provider.
-    const candidates = [...Object.values(Model)] as TModel[];
+    const candidates = [...modelsForPlan(true)];
     const failedProviders = new Set<string>();
     let current: TModel = Model.opus5; // anthropic
 
@@ -112,7 +141,7 @@ describe('alternateProviderModel', () => {
 
   it('still avoids the current provider when no failures are recorded', () => {
     const alt = alternateProviderModel(Model.opus5, {
-      candidates: [...Object.values(Model)] as TModel[],
+      candidates: [...modelsForPlan(true)],
       failedProviders: new Set(),
     });
     expect(PROVIDER_OF(alt!)).toBe('openai');

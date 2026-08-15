@@ -3,11 +3,12 @@ import { useHasPaidAccess } from '@core/auth/license';
 import type { ChatSendInput } from '@core/component/AI/component/input/buildRequest';
 import { ModelSelector } from '@core/component/AI/component/input/ModelSelector';
 import {
-  defaultModelForPlan,
+  defaultModelForAccess,
   Model,
-  modelsForPlan,
+  modelsForAccess,
 } from '@core/component/AI/constant';
 import { useChatInputContext } from '@core/component/AI/context';
+import { useProviderApiKeys } from '@core/component/AI/credentials/provider-api-keys';
 import type { ToolSet } from '@core/component/AI/types';
 import { isImageAttachment } from '@core/component/AI/util/attachment';
 import { insertChatAttachmentMention } from '@core/component/AI/util/chatAttachmentMention';
@@ -16,6 +17,7 @@ import { MarkdownShell } from '@core/component/LexicalMarkdown/builder/MarkdownS
 import { toast } from '@core/component/Toast/Toast';
 import { fileTypeToBlockName } from '@core/constant/allBlocks';
 import { PaywallKey, usePaywallState } from '@core/constant/PaywallState';
+import { useSettingsState } from '@core/constant/SettingsState';
 import { TOKENS } from '@core/hotkey/tokens';
 import { isMobile } from '@core/mobile/isMobile';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
@@ -64,7 +66,20 @@ export function ChatInput(props: ChatInputComponentProps) {
   const model = input.model;
   const generating = input.isGenerating;
   const { showPaywall } = usePaywallState();
+  const { openSettings } = useSettingsState();
   const hasPaidAccess = useHasPaidAccess();
+  const providerApiKeys = useProviderApiKeys();
+  const customerProviders = createMemo(() => {
+    const providers = new Set(
+      Object.entries(providerApiKeys.keys())
+        .filter(([, key]) => !!key)
+        .map(([provider]) => provider)
+    );
+    if (providerApiKeys.openAiCompatible()) {
+      providers.add('openai-compatible');
+    }
+    return providers;
+  });
 
   // Every model is shown to every user; availability is per-plan. Free users
   // see the premium models locked (dimmed + lock icon), and clicking one opens
@@ -72,10 +87,14 @@ export function ChatInput(props: ChatInputComponentProps) {
   // backend. Listing only the free model would mean free users never see the
   // upsell at all.
   const modelOptions = createMemo(() => {
-    const allowed = modelsForPlan(hasPaidAccess());
+    const allowed = modelsForAccess(hasPaidAccess(), customerProviders());
     return Object.values(Model).map((id) => ({
       id,
       available: allowed.includes(id),
+      label:
+        id === Model.openAiCompatible
+          ? providerApiKeys.openAiCompatible()?.model
+          : undefined,
     }));
   });
 
@@ -86,7 +105,7 @@ export function ChatInput(props: ChatInputComponentProps) {
   createEffect(() => {
     const options = modelOptions();
     if (options.some((o) => o.id === model() && o.available)) return;
-    input.setModel(defaultModelForPlan(hasPaidAccess()));
+    input.setModel(defaultModelForAccess(hasPaidAccess(), customerProviders()));
   });
 
   let containerRef!: HTMLDivElement;
@@ -268,7 +287,13 @@ export function ChatInput(props: ChatInputComponentProps) {
         selectedModel={model()}
         models={modelOptions()}
         onSelect={(m) => input.setModel(m)}
-        onLocked={() => showPaywall(PaywallKey.O1_LIMIT)}
+        onLocked={(lockedModel) => {
+          if (lockedModel === Model.openAiCompatible) {
+            openSettings('Agent');
+          } else {
+            showPaywall(PaywallKey.O1_LIMIT);
+          }
+        }}
         compact={compactSelector()}
       />
       <Show when={generating() && props.onStop} fallback={<SendButton />}>

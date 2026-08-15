@@ -3195,6 +3195,25 @@
           }
         }
       },
+      "HttpOpenAiCompatibleProvider": {
+        "type": "object",
+        "description": "Customer-owned OpenAI Chat Completions compatible provider configuration.",
+        "required": ["base_url", "api_key", "model"],
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "description": "Provider API key sent as a Bearer token."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "Public HTTPS API base URL, normally ending in `/v1`."
+          },
+          "model": {
+            "type": "string",
+            "description": "Provider-specific model id passed through unchanged."
+          }
+        }
+      },
       "HttpSendChatMessageRequest": {
         "type": "object",
         "description": "HTTP request payload for sending a chat message.\nUnlike the WebSocket payload, this does not include stream_id as it's generated server-side.",
@@ -3222,6 +3241,21 @@
           "model": {
             "type": "string",
             "description": "The model to respond with (`provider/model` id)"
+          },
+          "openai_compatible": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HttpOpenAiCompatibleProvider",
+                "description": "Optional request-scoped OpenAI Chat Completions compatible provider.\nIts credentials are validated, used for this request, and never stored."
+              }
+            ]
+          },
+          "provider_api_key": {
+            "type": ["string", "null"],
+            "description": "Optional customer-supplied API key for the provider encoded in `model`.\nThe key is used only for this request and is never persisted."
           },
           "toolset": {
             "$ref": "#/components/schemas/ToolSet",

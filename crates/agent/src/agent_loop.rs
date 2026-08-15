@@ -30,6 +30,7 @@ pub struct AgentLoop {
     max_turns: usize,
     max_tokens: u64,
     recorder: Arc<dyn UsageRecorder>,
+    customer_router: Option<ModelRouter>,
 }
 
 impl AgentLoop {
@@ -46,6 +47,7 @@ impl AgentLoop {
             max_turns: DEFAULT_MAX_TURNS,
             max_tokens: DEFAULT_MAX_TOKENS,
             recorder,
+            customer_router: None,
         }
     }
 
@@ -56,6 +58,52 @@ impl AgentLoop {
     pub fn with_model<M: ToString>(mut self, model: M) -> Self {
         self.model = model.to_string();
         self
+    }
+
+    /// Use a customer-supplied API key for the provider encoded in the current
+    /// `provider/model` id.
+    ///
+    /// This creates a request-scoped router. It never mutates or replaces the
+    /// process-wide provider clients.
+    pub fn with_customer_api_key(mut self, api_key: &str) -> Result<Self, AgentError> {
+        let model = crate::model::types::Model::try_from(self.model.as_str())?;
+        let provider = model.provider();
+        if provider != "anthropic" && provider != "openai" {
+            return Err(AgentError::UnsupportedCustomerKeyProvider(
+                provider.to_string(),
+            ));
+        }
+        self.customer_router = Some(
+            ModelRouter::shared()?
+                .clone()
+                .with_customer_api_key(provider, api_key)?,
+        );
+        Ok(self)
+    }
+
+    /// Route this request to an arbitrary public HTTPS endpoint implementing
+    /// the OpenAI Chat Completions API.
+    ///
+    /// The current model id is rewritten under the request-scoped `customer`
+    /// provider so it cannot fall back to a server-funded provider.
+    pub async fn with_customer_openai_compatible_provider(
+        mut self,
+        base_url: &str,
+        api_key: &str,
+        model: &str,
+    ) -> Result<Self, AgentError> {
+        self.model = format!(
+            "{}/{}",
+            crate::model::router::CUSTOMER_OPENAI_COMPATIBLE_PROVIDER,
+            model
+        );
+        self.customer_router = Some(
+            ModelRouter::shared()?
+                .clone()
+                .with_customer_openai_compatible_provider(base_url, api_key)
+                .await?,
+        );
+        Ok(self)
     }
 
     /// Override the default max tool-calling turns.
@@ -90,15 +138,20 @@ impl AgentLoop {
         // The frontend selects the model by api id; route it to the provider
         // that serves it (falling back to the default on unknown / unavailable
         // ids). The router owns provider-specific agent construction.
+        let customer_router = self.customer_router.as_ref();
         self.session_with(
             toolset,
             context,
             system_prompt,
             usage_ctx,
             |handle, prompt, max_turns, max_tokens| {
-                ModelRouter::shared()
-                    .expect("failed to initialize model router")
-                    .agent(&self.model, handle, prompt, max_turns, max_tokens)
+                if let Some(router) = customer_router {
+                    router.customer_agent(&self.model, handle, prompt, max_turns, max_tokens)
+                } else {
+                    ModelRouter::shared()
+                        .expect("failed to initialize model router")
+                        .agent(&self.model, handle, prompt, max_turns, max_tokens)
+                }
             },
         )
         .await

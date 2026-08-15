@@ -5,6 +5,8 @@ export const zhCNMessages: Record<string, string> = {
   'Active theme': '当前主题',
   'Admin': '管理',
   'Agents': '智能体',
+  'AI Agent': 'AI 智能体',
+  'API key': 'API 密钥',
   'Appearance': '外观',
   'Back': '返回',
   'Back to app': '返回应用',
@@ -177,6 +179,15 @@ export const zhCNMessages: Record<string, string> = {
   'Your bots': '你的机器人',
   'MCP integrations': 'MCP 集成',
   'Macro MCP server': 'Macro MCP 服务器',
+  'Your API keys': '你的 API 密钥',
+  'Paste API key': '粘贴 API 密钥',
+  'Show API key': '显示 API 密钥',
+  'Hide API key': '隐藏 API 密钥',
+  'Claude models': 'Claude 模型',
+  'GPT models': 'GPT 模型',
+  'OpenAI-compatible': 'OpenAI 兼容服务',
+  'Any provider implementing OpenAI Chat Completions':
+    '任何实现 OpenAI Chat Completions 的模型服务',
   'Team label already exists': '团队标签已存在',
   'Choose repositories for Macro to sync.': '选择要由 Macro 同步的代码仓库。',
   "Connect MCP servers to give Macro's agent access to the tools your team already uses.":
@@ -186,6 +197,12 @@ export const zhCNMessages: Record<string, string> = {
   'Connect more Gmail accounts.': '连接更多 Gmail 账户。',
   'Connect other agents and tools to your Macro workspace.':
     '将其他智能体和工具连接到 Macro 工作区。',
+  'Use your own provider key or connect other agents to your Macro workspace.':
+    '使用你自己的模型供应商密钥，或将其他智能体连接到 Macro 工作区。',
+  'Use AI Agent with your own provider account instead of a Macro membership.':
+    '使用你自己的模型供应商账户运行 AI 智能体，无需购买 Macro 会员。',
+  'Keys stay only in memory for this app session and are sent to Macro only when you use the matching provider. Compatible endpoints must use public HTTPS.':
+    '密钥仅在本次应用会话中保存在内存里，只有使用对应模型服务时才会发送给 Macro。兼容服务必须使用公网 HTTPS 地址。',
   'Connect your accounts so Macro can work across the tools you already use.':
     '连接账户，让 Macro 能够协同使用你已有的工具。',
   "Connect your team's repositories for pull request sync.":

@@ -13,12 +13,30 @@ use rig_core::{client::CompletionClient, providers::openai};
 pub struct OpenAiChatCompletionsModel<'a> {
     model: Model<'a>,
     client: Arc<openai::CompletionsClient>,
+    allow_reasoning_params: bool,
 }
 
 impl<'a> OpenAiChatCompletionsModel<'a> {
     /// Bind `model` to the client that serves it.
     pub fn new(model: Model<'a>, client: Arc<openai::CompletionsClient>) -> Self {
-        Self { model, client }
+        Self {
+            model,
+            client,
+            allow_reasoning_params: true,
+        }
+    }
+
+    /// Bind an arbitrary compatible model while limiting the request to the
+    /// broadly supported Chat Completions field set.
+    pub fn new_customer_compatible(
+        model: Model<'a>,
+        client: Arc<openai::CompletionsClient>,
+    ) -> Self {
+        Self {
+            model,
+            client,
+            allow_reasoning_params: false,
+        }
     }
 
     /// The rig completion model for this id.
@@ -38,6 +56,9 @@ impl<'a> OpenAiChatCompletionsModel<'a> {
     /// variants get a lower effort. `temperature` is never set (reasoning models
     /// reject it).
     pub fn thinking_params(&self) -> Option<serde_json::Value> {
+        if !self.allow_reasoning_params {
+            return None;
+        }
         let model = self.model.name().to_lowercase();
 
         let is_reasoning = model.contains("gpt-5")

@@ -16,7 +16,9 @@
 //! sniffing the id. Unroutable ids fall back to the default model.
 
 use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use ai_toolset::{RequestContext, SearchableTool};
 use ai_usage::{UsageContext, UsageRecorder};
@@ -55,6 +57,8 @@ const OPENAI_PROVIDER: &str = "openai";
 const CEREBRAS_PROVIDER: &str = "cerebras";
 /// Cerebras inference endpoint (OpenAI-compatible Chat Completions API).
 const CEREBRAS_BASE_URL: &str = "https://api.cerebras.ai/v1";
+/// Request-scoped provider name used for arbitrary customer endpoints.
+pub(crate) const CUSTOMER_OPENAI_COMPATIBLE_PROVIDER: &str = "customer";
 
 /// A routed model id bound to the provider client that serves it.
 pub(crate) enum RoutedModel<'a> {
@@ -315,6 +319,71 @@ impl ModelRouter {
         Ok(self.with_openai_client(provider, client))
     }
 
+    /// Register a request-scoped, customer-funded OpenAI Chat Completions
+    /// endpoint after applying outbound-network safety checks.
+    ///
+    /// Only public HTTPS endpoints are accepted. DNS results are validated and
+    /// pinned into a no-proxy, no-redirect client so a compatible endpoint
+    /// cannot redirect or rebind a request into Macro's private network.
+    pub async fn with_customer_openai_compatible_provider(
+        self,
+        base_url: &str,
+        api_key: &str,
+    ) -> Result<Self, AgentError> {
+        let endpoint = CustomerProviderEndpoint::resolve(base_url).await?;
+        let mut http = reqwest::Client::builder()
+            .https_only(true)
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(10));
+        if let Some((host, addresses)) = endpoint.dns_override {
+            http = http.resolve_to_addrs(&host, &addresses);
+        }
+        let http = http
+            .build()
+            .map_err(|_| AgentError::CustomerProviderHttpClient)?;
+        let client = openai::CompletionsClient::builder()
+            .http_client(http)
+            .api_key(api_key)
+            .base_url(endpoint.base_url)
+            .build()?;
+        Ok(self.with_openai_client(CUSTOMER_OPENAI_COMPATIBLE_PROVIDER, client))
+    }
+
+    /// Replace a built-in provider client with one authenticated by a
+    /// customer-supplied API key.
+    ///
+    /// Only native Anthropic and OpenAI are accepted. The returned router is
+    /// request-scoped and must not be installed as the process-wide router.
+    pub fn with_customer_api_key(
+        mut self,
+        provider: &str,
+        api_key: &str,
+    ) -> Result<Self, AgentError> {
+        match provider {
+            ANTHROPIC_PROVIDER => {
+                self.anthropic = Arc::new(
+                    anthropic::Client::builder()
+                        .api_key(api_key.to_string())
+                        .build()?,
+                );
+            }
+            OPENAI_PROVIDER => {
+                self.openai = Arc::new(
+                    openai::Client::builder()
+                        .api_key(api_key.to_string())
+                        .build()?,
+                );
+            }
+            _ => {
+                return Err(AgentError::UnsupportedCustomerKeyProvider(
+                    provider.to_string(),
+                ));
+            }
+        }
+        Ok(self)
+    }
+
     /// Route + build the agent in one step, falling back to the default model on
     /// an unroutable id.
     pub(crate) fn agent(
@@ -326,6 +395,23 @@ impl ModelRouter {
         max_tokens: u64,
     ) -> ProviderAgent {
         self.route_or_default(model)
+            .into_agent(handle, system_prompt, max_turns, max_tokens)
+    }
+
+    /// Route + build an agent without falling back to a server-funded model.
+    ///
+    /// Customer-key requests use this path so an invalid model can never
+    /// silently consume the service's default provider credentials.
+    pub(crate) fn customer_agent(
+        &self,
+        model: &str,
+        handle: ToolServerHandle,
+        system_prompt: &str,
+        max_turns: usize,
+        max_tokens: u64,
+    ) -> ProviderAgent {
+        self.route(model)
+            .expect("customer API key provider was validated before session creation")
             .into_agent(handle, system_prompt, max_turns, max_tokens)
     }
 
@@ -350,6 +436,11 @@ impl ModelRouter {
         }
         if let Some(client) = self.openai_compatible.get(parsed.provider()) {
             let client = Arc::clone(client);
+            if parsed.provider() == CUSTOMER_OPENAI_COMPATIBLE_PROVIDER {
+                return Ok(RoutedModel::OpenAiChatCompletions(
+                    OpenAiChatCompletionsModel::new_customer_compatible(parsed, client),
+                ));
+            }
             return Ok(RoutedModel::OpenAiChatCompletions(
                 OpenAiChatCompletionsModel::new(parsed, client),
             ));
@@ -373,6 +464,123 @@ impl ModelRouter {
             self.anthropic.clone(),
         ))
     }
+}
+
+struct CustomerProviderEndpoint {
+    base_url: String,
+    dns_override: Option<(String, Vec<SocketAddr>)>,
+}
+
+impl CustomerProviderEndpoint {
+    async fn resolve(raw: &str) -> Result<Self, AgentError> {
+        let mut url = url::Url::parse(raw).map_err(|_| {
+            AgentError::InvalidCustomerProviderEndpoint("malformed URL".to_string())
+        })?;
+        if url.scheme() != "https" {
+            return Err(AgentError::InvalidCustomerProviderEndpoint(
+                "HTTPS is required".to_string(),
+            ));
+        }
+        if !url.username().is_empty()
+            || url.password().is_some()
+            || url.query().is_some()
+            || url.fragment().is_some()
+        {
+            return Err(AgentError::InvalidCustomerProviderEndpoint(
+                "credentials, query strings, and fragments are not allowed".to_string(),
+            ));
+        }
+        let host = url.host_str().ok_or_else(|| {
+            AgentError::InvalidCustomerProviderEndpoint("host is required".to_string())
+        })?;
+        let port = url.port_or_known_default().ok_or_else(|| {
+            AgentError::InvalidCustomerProviderEndpoint("port is required".to_string())
+        })?;
+
+        let dns_override = match host.parse::<IpAddr>() {
+            Ok(ip) => {
+                ensure_public_ip(ip)?;
+                None
+            }
+            Err(_) => {
+                let resolved = tokio::time::timeout(
+                    Duration::from_secs(5),
+                    tokio::net::lookup_host((host, port)),
+                )
+                .await
+                .map_err(|_| AgentError::CustomerProviderEndpointResolution)?
+                .map_err(|_| AgentError::CustomerProviderEndpointResolution)?;
+                let addresses = resolved.collect::<Vec<_>>();
+                if addresses.is_empty() {
+                    return Err(AgentError::CustomerProviderEndpointResolution);
+                }
+                for address in &addresses {
+                    ensure_public_ip(address.ip())?;
+                }
+                Some((host.to_string(), addresses))
+            }
+        };
+
+        // Rig appends the Chat Completions path to this base URL. Normalizing
+        // the trailing slash avoids a double slash on permissive providers.
+        let normalized_path = url.path().trim_end_matches('/').to_string();
+        url.set_path(if normalized_path.is_empty() {
+            "/"
+        } else {
+            &normalized_path
+        });
+        Ok(Self {
+            base_url: url.as_str().trim_end_matches('/').to_string(),
+            dns_override,
+        })
+    }
+}
+
+fn ensure_public_ip(ip: IpAddr) -> Result<(), AgentError> {
+    let public = match ip {
+        IpAddr::V4(ip) => is_public_ipv4(ip),
+        IpAddr::V6(ip) => is_public_ipv6(ip),
+    };
+    if public {
+        Ok(())
+    } else {
+        Err(AgentError::InvalidCustomerProviderEndpoint(
+            "host must resolve only to public IP addresses".to_string(),
+        ))
+    }
+}
+
+/// Whether an IPv4 address is safe for a customer-configured outbound target.
+pub(crate) fn is_public_ipv4(ip: Ipv4Addr) -> bool {
+    let [a, b, c, _] = ip.octets();
+    !(a == 0
+        || a == 10
+        || a == 127
+        || (a == 100 && (64..=127).contains(&b))
+        || (a == 169 && b == 254)
+        || (a == 172 && (16..=31).contains(&b))
+        || (a == 192 && b == 0 && c == 0)
+        || (a == 192 && b == 0 && c == 2)
+        || (a == 192 && b == 88 && c == 99)
+        || (a == 192 && b == 168)
+        || (a == 198 && (b == 18 || b == 19))
+        || (a == 198 && b == 51 && c == 100)
+        || (a == 203 && b == 0 && c == 113)
+        || (224..=239).contains(&a)
+        || a >= 240)
+}
+
+/// Whether an IPv6 address is safe for a customer-configured outbound target.
+pub(crate) fn is_public_ipv6(ip: Ipv6Addr) -> bool {
+    if let Some(mapped) = ip.to_ipv4_mapped() {
+        return is_public_ipv4(mapped);
+    }
+    let segments = ip.segments();
+    let in_global_unicast = (segments[0] & 0xe000) == 0x2000;
+    let documentation = segments[0] == 0x2001 && segments[1] == 0x0db8;
+    let protocol_assignments = segments[0] == 0x2001 && segments[1] <= 0x01ff;
+    let documentation_v2 = segments[0] == 0x3fff && (segments[1] & 0xf000) == 0;
+    in_global_unicast && !documentation && !protocol_assignments && !documentation_v2
 }
 
 /// Build a rig agent from a completion model and per-session config.

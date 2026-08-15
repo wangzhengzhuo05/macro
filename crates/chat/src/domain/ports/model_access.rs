@@ -11,4 +11,16 @@ pub trait ModelAccessService: Send + Sync + 'static {
     /// provider-qualified model identified by `model_id`. Unknown ids return
     /// `false`.
     fn has_access(&self, professional: bool, model_id: &str) -> bool;
+
+    /// Whether a user may use `model_id` when they can optionally fund the
+    /// request with their own provider API key.
+    ///
+    /// A customer-supplied key grants access only to providers supported by
+    /// the chat runtime; it does not change any other paid entitlement.
+    fn has_access_with_customer_key(
+        &self,
+        professional: bool,
+        has_customer_key: bool,
+        model_id: &str,
+    ) -> bool;
 }

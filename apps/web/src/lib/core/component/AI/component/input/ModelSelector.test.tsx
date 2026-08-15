@@ -75,6 +75,24 @@ describe('ModelSelector: availability', () => {
     );
   });
 
+  it('shows the configured id for an OpenAI-compatible model', () => {
+    const options: ModelOption[] = [
+      {
+        id: Model.openAiCompatible,
+        available: true,
+        label: 'deepseek-chat',
+      },
+    ];
+    const { container } = render(() => (
+      <ModelSelector
+        selectedModel={Model.openAiCompatible}
+        models={options}
+        onSelect={() => {}}
+      />
+    ));
+    expect(container.textContent).toContain('deepseek-chat');
+  });
+
   it('grays out and locks inaccessible models, leaving accessible ones clean', () => {
     // A free user: only the fast model is available.
     const freeAllowed = modelsForPlan(false);

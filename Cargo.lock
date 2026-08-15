@@ -91,6 +91,7 @@ dependencies = [
  "non_empty",
  "prompt",
  "regex",
+ "reqwest 0.13.4",
  "rig-agent",
  "rig-core",
  "schemars 1.2.1",
@@ -101,6 +102,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "url",
  "utoipa",
  "workspace-hack",
 ]

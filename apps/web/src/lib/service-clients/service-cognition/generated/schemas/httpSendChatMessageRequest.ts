@@ -7,6 +7,8 @@
 import type { HttpSendChatMessageRequestAdditionalInstructions } from './httpSendChatMessageRequestAdditionalInstructions';
 import type { HttpSendChatMessageRequestAttachments } from './httpSendChatMessageRequestAttachments';
 import type { HttpSendChatMessageRequestChatId } from './httpSendChatMessageRequestChatId';
+import type { HttpSendChatMessageRequestOpenaiCompatible } from './httpSendChatMessageRequestOpenaiCompatible';
+import type { HttpSendChatMessageRequestProviderApiKey } from './httpSendChatMessageRequestProviderApiKey';
 import type { ToolSet } from './toolSet';
 
 /**
@@ -24,6 +26,10 @@ export interface HttpSendChatMessageRequest {
   content: string;
   /** The model to respond with (`provider/model` id) */
   model: string;
+  openai_compatible?: HttpSendChatMessageRequestOpenaiCompatible;
+  /** Optional customer-supplied API key for the provider encoded in `model`.
+The key is used only for this request and is never persisted. */
+  provider_api_key?: HttpSendChatMessageRequestProviderApiKey;
   /** Which toolset to use. Defaults to `all` */
   toolset?: ToolSet;
 }

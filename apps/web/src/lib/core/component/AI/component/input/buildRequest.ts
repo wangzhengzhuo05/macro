@@ -2,6 +2,7 @@ import { displayResultsInstructions } from '@app/features/dynamic-ui/toolSchema'
 import { analytics } from '@app/lib/analytics';
 import { DEFAULT_MODEL } from '@core/component/AI/constant';
 import { useAdditionalInstructions } from '@core/component/AI/constant/prompts';
+import { useProviderApiKeys } from '@core/component/AI/credentials/provider-api-keys';
 import type { Attachment, Model, ToolSet } from '@core/component/AI/types';
 import { isPaymentError } from '@core/util/handlePaymentError';
 
@@ -23,6 +24,7 @@ type SendChatMessageResult =
 
 export function useSendChatMessage() {
   const additionalInstructions = useAdditionalInstructions();
+  const providerApiKeys = useProviderApiKeys();
 
   return async function sendChatMessage({
     content,
@@ -44,6 +46,11 @@ export function useSendChatMessage() {
       attachments: attachments.length > 0 ? attachments : undefined,
       toolset,
       additional_instructions: merged,
+      provider_api_key: providerApiKeys.apiKeyForModel(model),
+      openai_compatible:
+        model === 'customer/openai-compatible'
+          ? providerApiKeys.openAiCompatible()
+          : undefined,
     });
 
     if (isPaymentError(response)) {
