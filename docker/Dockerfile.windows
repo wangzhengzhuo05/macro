@@ -51,7 +51,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 
 RUN cd apps/web \
     && bun run type-check \
-    && bunx vitest run --project i18n
+    && bun x vitest run --project i18n
 
 ARG GIT_REV=0000000
 ARG BUNDLE_BUILD_NUMBER=1
